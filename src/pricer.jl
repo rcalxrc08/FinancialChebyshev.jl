@@ -1,8 +1,11 @@
 # pricer with a fitted proxy: the call or the put interpolant of the maturity. A single option goes through
 # FastChebInterp (its own rrule), a smile through the kernel of clenshaw.jl.
 
-# The fitted parameters of the model, a tuple in the order of the fit
-proxy_parameters(proxy::FittedChebyshevProxy, model::BaseProcess) = map(name -> getproperty(model, name), fitted_parameters(proxy))
+# The fitted parameters of the model, a tuple in the order of the fit, read through FinancialMonteCarlo.get_parameters
+function proxy_parameters(proxy::FittedChebyshevProxy, model::BaseProcess)
+    p = FinancialMonteCarlo.get_parameters(model)
+    return map(i -> p[i], fitted_indices(proxy))
+end
 
 unit_parameters(slice::ChebyshevSlice, θ::Tuple) = ntuple(i -> to_unit(θ[i], slice.call.lb[i], slice.call.ub[i]), Val(length(θ)))
 
@@ -18,20 +21,20 @@ function FinancialMonteCarlo.pricer(model::BaseProcess, und::AbstractUnderlying,
     check_pricing_inputs(proxy, model, und, zero_rate)
     slice = proxy.slices[slice_index(proxy, maturity(option))]
     θ = proxy_parameters(proxy, model)
-    k = log(option.K / slice.forward)
-    check_box(proxy, slice, θ, (k,))
+    lbk, ubk = slice.call.lb[end], slice.call.ub[end]
+    check_box(proxy, slice, θ, (unit_logmoneyness(option.K, slice.forward, lbk, ubk),))
     poly = option.isCall ? slice.call : slice.put
-    return poly(SVector(θ..., k))
+    return poly(SVector(θ..., log(option.K / slice.forward)))
 end
 
 function FinancialMonteCarlo.pricer(model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve, proxy::FittedChebyshevProxy, smile::EuropeanOptionSmile)
     check_pricing_inputs(proxy, model, und, zero_rate)
     slice = proxy.slices[slice_index(proxy, maturity(smile))]
     θ = proxy_parameters(proxy, model)
-    ks = log.(smile.K ./ slice.forward)
-    check_box(proxy, slice, θ, ks)
     lbk, ubk = slice.call.lb[end], slice.call.ub[end]
-    return smile_values(slice, unit_parameters(slice, θ), to_unit.(ks, lbk, ubk), smile.isCall)
+    xk = unit_logmoneyness.(smile.K, slice.forward, lbk, ubk)
+    check_box(proxy, slice, θ, xk)
+    return smile_values(slice, unit_parameters(slice, θ), xk, smile.isCall)
 end
 
 function FinancialMonteCarlo.pricer(::BaseProcess, ::AbstractUnderlying, ::AbstractZeroRateCurve, ::ChebyshevProxyMethod, ::Union{AbstractPayoff, AbstractSmile})

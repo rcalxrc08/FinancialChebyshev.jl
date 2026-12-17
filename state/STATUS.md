@@ -5,7 +5,7 @@ _What is in flight. Layer 4: rewritten freely; GitHub issues are the source of t
 ## Current focus
 
 #1, first version, branch `claude/first-version`: `ChebyshevProxyMethod`, `fit`, `pricer` for `EuropeanOption` and
-`EuropeanOptionSmile`, ForwardDiff and Zygote, `Float32`. Suite: 74 passed on Julia 1.12.7 (local), CI on 1.10-1.12.
+`EuropeanOptionSmile`, ForwardDiff and Zygote, `Float32`. Suite: 74 passed on Julia 1.12.7 (local), CI on 1.10-1.12. Review of PR #6 applied (D-008).
 
 ## Open issues
 

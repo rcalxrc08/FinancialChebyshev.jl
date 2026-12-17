@@ -15,7 +15,7 @@ using FastChebInterp: ChebPoly, chebpoints, chebinterp
 using ChainRulesCore
 using MuladdMacro: @muladd
 using StaticArrays: SVector
-using Accessors: setproperties
+using Statistics: median
 using Random: MersenneTwister
 
 include("method.jl")

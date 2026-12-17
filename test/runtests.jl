@@ -1,11 +1,10 @@
-using FinancialChebyshev, FinancialMonteCarlo, FinancialToolbox, Test
+using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms, Test
 using ForwardDiff, Zygote, FiniteDifferences
 using FinancialMonteCarlo: EuropeanOptionSmile, set_parameters!
 
-# A closed-form inner method for the tests: FinancialMonteCarlo 0.11 has no closed-form method, and this one isolates
-# the interpolation error (FinancialToolbox's blsprice, no hand-written formula).
-struct BlsTestMethod <: FinancialMonteCarlo.AbstractMethod end
-FinancialMonteCarlo.pricer(m::BlackScholesProcess, und::Underlying, rf::ZeroRate, ::BlsTestMethod, smile::EuropeanOptionSmile) = blsprice.(und.S0, smile.K, rf.r, smile.T, m.σ, und.d, smile.isCall)
+# The closed form: FinancialClosedForms' AnalyticMethod, the fast inner method (it isolates the interpolation error) and
+# the Black-Scholes reference.
+closed_form(σ, und, rf, payoff) = pricer(BlackScholesProcess(σ), und, rf, AnalyticMethod(), payoff)
 
 const S0, r, d, T = 100.0, 0.02, 0.01, 1.0
 const und, rf = Underlying(S0, d), ZeroRate(r)
@@ -19,11 +18,11 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
 
 @testset "FinancialChebyshev" begin
     @testset "settings" begin
-        @test_throws ArgumentError ChebyshevProxyMethod(BlsTestMethod(), (σ = (0.1, 0.5),))
-        @test_throws ArgumentError ChebyshevProxyMethod(BlsTestMethod(), (σ = (0.5, 0.1), logmoneyness = (-0.5, 0.3)))
-        @test_throws DomainError ChebyshevProxyMethod(BlsTestMethod(), box; tol = -1.0)
-        @test_throws DomainError ChebyshevProxyMethod(BlsTestMethod(), box; plateau = 1)
-        method = ChebyshevProxyMethod(BlsTestMethod(), box)
+        @test_throws ArgumentError ChebyshevProxyMethod(AnalyticMethod(), (σ = (0.1, 0.5),))
+        @test_throws ArgumentError ChebyshevProxyMethod(AnalyticMethod(), (σ = (0.5, 0.1), logmoneyness = (-0.5, 0.3)))
+        @test_throws DomainError ChebyshevProxyMethod(AnalyticMethod(), box; tol = -1.0)
+        @test_throws DomainError ChebyshevProxyMethod(AnalyticMethod(), box; plateau = 1)
+        method = ChebyshevProxyMethod(AnalyticMethod(), box)
         @test_throws ArgumentError fit(method, BlackScholesProcess(0.2), und, rf; params = (:κ,), T = T)
         @test_throws ArgumentError fit(method, BlackScholesProcess(0.2), und, rf; params = (:logmoneyness,), T = T)
         @test_throws ArgumentError fit(method, BlackScholesProcess(0.2), und, rf; T = [T, T])
@@ -42,7 +41,7 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
     end
 
     @testset "closed form inner: interpolation accuracy" begin
-        method = ChebyshevProxyMethod(BlsTestMethod(), box; tol = 1e-9, maxdegree = 64)
+        method = ChebyshevProxyMethod(AnalyticMethod(), box; tol = 1e-9, maxdegree = 64)
         proxy = fit(method, BlackScholesProcess(0.2), und, rf; T = T)
         rep = only(proxy.report)
         @info "closed form inner, tol = 1e-9" rep
@@ -51,10 +50,10 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
         @test rep.price_error < 1e-7
         @test rep.vol_error < 1e-6
         for σ in (0.1, 0.17, 0.3, 0.5)
-            @test pricer(BlackScholesProcess(σ), und, rf, proxy, smile) ≈ blsprice.(S0, smile.K, r, T, σ, d, smile.isCall) atol = 1e-7
+            @test pricer(BlackScholesProcess(σ), und, rf, proxy, smile) ≈ closed_form(σ, und, rf, smile) atol = 1e-7
         end
         # a looser tol stops at a lower degree
-        coarse = fit(ChebyshevProxyMethod(BlsTestMethod(), box; tol = 1e-3), BlackScholesProcess(0.2), und, rf; T = T)
+        coarse = fit(ChebyshevProxyMethod(AnalyticMethod(), box; tol = 1e-3), BlackScholesProcess(0.2), und, rf; T = T)
         @test all(only(coarse.report).degrees .<= rep.degrees)
         @test only(coarse.report).price_error < 1e-2
     end
@@ -71,7 +70,7 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
             model = BlackScholesProcess(σ)
             se = sqrt.(FinancialMonteCarlo.variance(model, und, rf, mc, sm) ./ mc.Nsim)
             # known accuracy: the Monte Carlo error (a few standard errors) plus the interpolation error
-            @test all(abs.(pricer(model, und, rf, proxy, sm) .- blsprice.(S0, sm.K, r, T, σ, d, true)) .<= 5 .* se .+ 2 * rep.price_error)
+            @test all(abs.(pricer(model, und, rf, proxy, sm) .- closed_form(σ, und, rf, sm)) .<= 5 .* se .+ 2 * rep.price_error)
         end
     end
 
@@ -126,7 +125,7 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
         @test occursin("reseed", err.msg)
     end
 
-    proxy = fit(ChebyshevProxyMethod(BlsTestMethod(), box; tol = 1e-9, maxdegree = 64), BlackScholesProcess(0.2), und, rf; T = T)
+    proxy = fit(ChebyshevProxyMethod(AnalyticMethod(), box; tol = 1e-9, maxdegree = 64), BlackScholesProcess(0.2), und, rf; T = T)
 
     @testset "DomainError outside the box, ArgumentError on other inputs" begin
         @test_throws DomainError pricer(BlackScholesProcess(0.6), und, rf, proxy, EuropeanOption(T, 100.0))
@@ -144,13 +143,13 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
             model = BlackScholesProcess(σ)
             points = [pricer(model, und, rf, proxy, EuropeanOption(T, K, c)) for (K, c) in zip(smile.K, smile.isCall)]
             @test pricer(model, und, rf, proxy, smile) ≈ points rtol = 1e-12 atol = 1e-12
-            @test points ≈ blsprice.(S0, smile.K, r, T, σ, d, smile.isCall) atol = 1e-7
+            @test points ≈ closed_form(σ, und, rf, smile) atol = 1e-7
         end
     end
 
     @testset "gradients: ForwardDiff and Zygote vs finite differences" begin
         model0 = BlackScholesProcess(0.2)
-        target = blsprice.(S0, smile.K, r, T, 0.23, d, smile.isCall)
+        target = closed_form(0.23, und, rf, smile)
         loss_smile(x) = sum(abs2, pricer(set_parameters!(model0, x), und, rf, proxy, smile) .- target)
         loss_points(x) = sum(abs2, [pricer(set_parameters!(model0, x), und, rf, proxy, EuropeanOption(T, K, c)) for (K, c) in zip(smile.K, smile.isCall)] .- target)
         for loss in (loss_smile, loss_points), x in ([0.3], [0.17])
@@ -176,11 +175,11 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
     @testset "Float32" begin
         box32 = (σ = (0.1f0, 0.5f0), logmoneyness = (-0.5f0, 0.3f0))
         und32, rf32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
-        proxy32 = fit(ChebyshevProxyMethod(BlsTestMethod(), box32; maxdegree = 32), BlackScholesProcess(0.2f0), und32, rf32; T = 1.0f0)
+        proxy32 = fit(ChebyshevProxyMethod(AnalyticMethod(), box32; maxdegree = 32), BlackScholesProcess(0.2f0), und32, rf32; T = 1.0f0)
         sm32 = EuropeanOptionSmile(1.0f0, Float32.(smile.K), smile.isCall)
         p32 = pricer(BlackScholesProcess(0.25f0), und32, rf32, proxy32, sm32)
         @test eltype(p32) == Float32
-        @test p32 ≈ blsprice.(S0, smile.K, r, T, 0.25, d, smile.isCall) atol = 1e-2
+        @test p32 ≈ closed_form(0.25, und, rf, smile) atol = 1e-2
         @test pricer(BlackScholesProcess(0.25f0), und32, rf32, proxy32, EuropeanOption(1.0f0, 100.0f0)) isa Float32
         g32 = ForwardDiff.gradient(x -> sum(pricer(set_parameters!(BlackScholesProcess(0.2f0), x), und32, rf32, proxy32, sm32)), [0.25f0])
         @test eltype(g32) == Float32

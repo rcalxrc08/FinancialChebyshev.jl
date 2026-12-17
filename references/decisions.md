@@ -53,3 +53,13 @@ added after the report, 2026-12-17), #5.
 
 - **Decision:** `DomainError` from a `@non_differentiable` check before evaluation; FastChebInterp would throw
   `ArgumentError`.
+
+## D-008 Review of PR #6 (2026-12-17)
+
+- **Decision:** parameters through FinancialMonteCarlo's `parameter_names` / `parameter_count` / `get_parameters` /
+  `set_parameters!` (the fitted names and their positions in `get_parameters` are type parameters of
+  `FittedChebyshevProxy`; models with non-scalar parameters are refused for now). `@inbounds` in the Clenshaw loops,
+  the pullback and the node assembly, after size checks. The smile evaluation is one fused broadcast from the strikes to
+  unit log-moneyness, then one broadcast of the 1-D Clenshaw; the box check runs in unit coordinates. The closed form of
+  the tests is FinancialClosedForms' `AnalyticMethod` (test dependency, from rcalxrc08/LocalRegistry, which CI adds).
+- **Why:** owner review on PR #6: no hand-written duplicates of the ecosystem's code, no bounds checks in hot loops.

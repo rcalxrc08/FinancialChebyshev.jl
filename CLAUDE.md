@@ -26,6 +26,10 @@ Rules for every change:
 - CPU only. Generic floating point type: no `::Float64` nor Float64 literals on the pricing path; `Float32` must work.
 - Validations are named functions marked `ChainRulesCore.@non_differentiable`, called directly; throw `DomainError` /
   `ArgumentError`, never `@assert`.
+- Model parameters through FinancialMonteCarlo's `parameter_names`, `parameter_count`, `get_parameters`,
+  `set_parameters!`, never `getfield` by hand; nothing that duplicates FinancialMonteCarlo, FinancialToolbox or
+  FinancialClosedForms. Tests take the closed form from FinancialClosedForms' `AnalyticMethod` (LocalRegistry).
+- `@inbounds` in the hot loops, where the indices are provably in range, after an explicit size check.
 - Black-Scholes through FinancialToolbox (`blsprice`, `blsimpv`, `blsvega`), never hand-written formulas; `@muladd`
   for every `a * b + c`; no Unicode in new function names.
 - No package that differentiates is a hard dependency (ForwardDiff, Zygote are test dependencies only).

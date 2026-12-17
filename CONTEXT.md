@@ -9,7 +9,7 @@
 | Why a structure or rule exists | `references/decisions.md` | |
 | What is being worked on | `state/STATUS.md` | |
 
-Run the suite with `julia --project -e 'using Pkg; Pkg.test()'` (about 2 minutes, most of it compilation).
+The tests need FinancialClosedForms from rcalxrc08/LocalRegistry (`Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")`). Run the suite with `julia --project -e 'using Pkg; Pkg.test()'` (about 2 minutes, most of it compilation).
 
 Data flow: `fit(method, model, und, zero_rate; params, T)` → per maturity, parameter nodes (Chebyshev points of the
 current degrees, reused across doublings) → one `EuropeanOptionSmile` call per node with calls and puts at every

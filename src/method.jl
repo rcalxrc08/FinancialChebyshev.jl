@@ -77,18 +77,25 @@ maturities. The model must be of the fitted type with the parameters that were n
 and the zero rate those of the fit. `proxy.report` holds one `NamedTuple` per maturity: degrees, why each dimension
 stopped, trailing coefficients, inner calls and the errors measured on the validation points.
 """
-struct FittedChebyshevProxy{Params, M <: BaseProcess, U <: AbstractUnderlying, Z <: AbstractZeroRateCurve, S <: ChebyshevSlice, R} <: AbstractMethod
+struct FittedChebyshevProxy{Params, Idx, M <: BaseProcess, U <: AbstractUnderlying, Z <: AbstractZeroRateCurve, S <: ChebyshevSlice, R} <: AbstractMethod
     model::M
     und::U
     zero_rate::Z
     slices::Vector{S}
     report::Vector{R}
-    function FittedChebyshevProxy{Params}(model::M, und::U, zero_rate::Z, slices::Vector{S}, report::Vector{R}) where {Params, M, U, Z, S, R}
-        return new{Params, M, U, Z, S, R}(model, und, zero_rate, slices, report)
+    function FittedChebyshevProxy{Params, Idx}(model::M, und::U, zero_rate::Z, slices::Vector{S}, report::Vector{R}) where {Params, Idx, M, U, Z, S, R}
+        return new{Params, Idx, M, U, Z, S, R}(model, und, zero_rate, slices, report)
     end
 end
 
+# The names of the fitted parameters, and their positions in FinancialMonteCarlo.get_parameters(model): both in the type,
+# so that reading them from a model is inferred
 fitted_parameters(::FittedChebyshevProxy{Params}) where {Params} = Params
+fitted_indices(::FittedChebyshevProxy{Params, Idx}) where {Params, Idx} = Idx
+
+# The positions of `params` in get_parameters(model), from FinancialMonteCarlo's parameter_names (every parameter of the
+# model is a scalar, see check_fit_parameters)
+parameter_indices(model::BaseProcess, params::Tuple) = map(p -> findfirst(==(p), FinancialMonteCarlo.parameter_names(typeof(model))), params)
 maturities(proxy::FittedChebyshevProxy) = [slice.T for slice in proxy.slices]
 
 # The proxy is evaluated on the CPU, on one thread.
@@ -111,10 +118,11 @@ check_inner(inner::ChebyshevProxyMethod) = throw(ArgumentError("the inner method
 function check_fit_parameters(method::ChebyshevProxyMethod, model::BaseProcess, params::Tuple)
     isempty(params) && throw(ArgumentError("params must name at least one model parameter"))
     allunique(params) || throw(ArgumentError("params has repeated names: $params"))
+    names = FinancialMonteCarlo.parameter_names(typeof(model))
+    FinancialMonteCarlo.parameter_count(typeof(model)) == length(names) || throw(ArgumentError("$(nameof(typeof(model))) has parameters that are not scalars: not supported yet as a model of the proxy"))
     for p in params
         p === LOGMONEYNESS && throw(ArgumentError("$LOGMONEYNESS is not a model parameter: it is always a dimension of the proxy"))
-        hasfield(typeof(model), p) || throw(ArgumentError("$(nameof(typeof(model))) has no parameter $p; its parameters are $(fieldnames(typeof(model)))"))
-        getfield(model, p) isa Real || throw(ArgumentError("the parameter $p of $(nameof(typeof(model))) is not a real number: only scalar parameters can be dimensions of the proxy"))
+        p in names || throw(ArgumentError("$(nameof(typeof(model))) has no parameter $p; its parameters are $names"))
         haskey(method.box, p) || throw(ArgumentError("the box has no bounds for $p"))
     end
     return nothing
@@ -130,10 +138,12 @@ end
 # The model, underlying and zero rate given to pricer must be those of the fit, except the fitted parameters.
 function check_pricing_inputs(proxy::FittedChebyshevProxy, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve)
     Base.typename(typeof(model)) === Base.typename(typeof(proxy.model)) || throw(ArgumentError("the proxy was fitted on a $(nameof(typeof(proxy.model))), not on a $(nameof(typeof(model)))"))
-    params = fitted_parameters(proxy)
-    for name in fieldnames(typeof(model))
-        name in params && continue
-        getfield(model, name) == getfield(proxy.model, name) || throw(ArgumentError("the parameter $name is not a dimension of the proxy: it must stay at its fitted value $(getfield(proxy.model, name)), not $(getfield(model, name))"))
+    names = FinancialMonteCarlo.parameter_names(typeof(model))
+    given = FinancialMonteCarlo.get_parameters(model)
+    fitted = FinancialMonteCarlo.get_parameters(proxy.model)
+    for i in eachindex(given, fitted)
+        i in fitted_indices(proxy) && continue
+        given[i] == fitted[i] || throw(ArgumentError("the parameter $(names[i]) is not a dimension of the proxy: it must stay at its fitted value $(fitted[i]), not $(given[i])"))
     end
     (und.S0 == proxy.und.S0 && dividend(und) == dividend(proxy.und)) || throw(ArgumentError("the underlying must be the one of the fit, $(proxy.und)"))
     zero_rate.r == proxy.zero_rate.r || throw(ArgumentError("the zero rate must be the one of the fit, $(proxy.zero_rate)"))
@@ -147,17 +157,21 @@ function slice_index(proxy::FittedChebyshevProxy, T::Number)
 end
 
 # The box check of FinancialCalibrator.jl#71 §6: FastChebInterp throws ArgumentError outside its domain, the design
-# asks for a DomainError, raised here before any evaluation.
-function check_box(proxy::FittedChebyshevProxy, slice::ChebyshevSlice, θ::Tuple, ks)
+# asks for a DomainError, raised here before any evaluation. The log-moneyness comes in unit coordinates, xk ∈ [-1, 1].
+function check_box(proxy::FittedChebyshevProxy, slice::ChebyshevSlice, θ::Tuple, xk)
     lb, ub = slice.call.lb, slice.call.ub
     params = fitted_parameters(proxy)
     for i in eachindex(θ)
         lb[i] <= θ[i] <= ub[i] || throw(DomainError(θ[i], "the parameter $(params[i]) is outside the box [$(lb[i]), $(ub[i])] of the proxy"))
     end
-    lbk, ubk = lb[end], ub[end]
-    for k in ks
-        lbk <= k <= ubk || throw(DomainError(k, "the log-moneyness log(K / F) is outside the box [$lbk, $ubk] of the proxy (strike $(slice.forward * exp(k)), forward $(slice.forward))"))
+    for x in xk
+        -1 <= x <= 1 || throw(DomainError(from_unit(x, lb[end], ub[end]), "the log-moneyness log(K / F) is outside the box [$(lb[end]), $(ub[end])] of the proxy (forward $(slice.forward))"))
     end
+    return nothing
+end
+
+function check_lengths(a::AbstractVector, b::AbstractVector)
+    length(a) == length(b) || throw(DimensionMismatch("lengths $(length(a)) and $(length(b)) differ"))
     return nothing
 end
 
@@ -168,3 +182,5 @@ ChainRulesCore.@non_differentiable check_maturities(::Any)
 ChainRulesCore.@non_differentiable check_pricing_inputs(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable slice_index(::Any, ::Any)
 ChainRulesCore.@non_differentiable check_box(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable check_lengths(::Any, ::Any)
+ChainRulesCore.@non_differentiable parameter_indices(::Any, ::Any)
