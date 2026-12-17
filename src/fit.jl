@@ -24,11 +24,10 @@ function fit(method::ChebyshevProxyMethod, model::BaseProcess, und::AbstractUnde
     check_inner(method.inner)
     params_ = Tuple(Symbol.(params))
     check_fit_parameters(method, model, params_)
-    idx = parameter_indices(model, params_)
     Ts = T isa Number ? [T] : collect(T)
     check_maturities(Ts)
-    fitted = [fit_maturity(method, model, und, zero_rate, params_, idx, t) for t in Ts]
-    return FittedChebyshevProxy{params_, idx}(model, und, zero_rate, first.(fitted), last.(fitted))
+    fitted = [fit_maturity(method, model, und, zero_rate, params_, t) for t in Ts]
+    return FittedChebyshevProxy{params_}(model, und, zero_rate, first.(fitted), last.(fitted))
 end
 
 # Degrees as one tuple of length N (the parameters, then the log-moneyness)
@@ -48,19 +47,11 @@ function box_bounds(box::NamedTuple, params::Tuple)
     return SVector{N, Td}(lo), SVector{N, Td}(hi)
 end
 
-# The model at the parameter node θ: the parameters at positions idx of get_parameters(model) replaced by θ
-function node_model(model::BaseProcess, idx::Tuple, θ::Tuple)
-    p0 = FinancialMonteCarlo.get_parameters(model)
-    p = Vector{promote_type(eltype(p0), map(typeof, θ)...)}(p0)
-    for (i, t) in zip(idx, θ)
-        p[i] = t
-    end
-    return FinancialMonteCarlo.set_parameters!(model, p)
-end
+# The model at the parameter node θ: the parameters named `names` set to θ, the others kept (set_parameters! by name)
+node_model(model::BaseProcess, names::Tuple, θ::Tuple) = FinancialMonteCarlo.set_parameters!(model, NamedTuple{names}(θ))
 
-# One smile call at the parameter node θ: the calls and the puts of every strike, on the same paths
-function price_node(inner::AbstractMethod, model::BaseProcess, idx::Tuple, θ::Tuple, und, zero_rate, T, strikes::AbstractVector)
-    prices = collect(pricer(node_model(model, idx, θ), und, zero_rate, inner, call_put_smile(T, strikes)))
+function price_node(inner::AbstractMethod, model::BaseProcess, params::Tuple, θ::Tuple, und, zero_rate, T, strikes::AbstractVector)
+    prices = collect(pricer(node_model(model, params, θ), und, zero_rate, inner, call_put_smile(T, strikes)))
     n = length(strikes)
     check_lengths(prices, 1:(2*n))
     return prices[1:n], prices[(n+1):(2*n)]
@@ -73,12 +64,12 @@ center(lb, ub) = (lb .+ ub) ./ 2
 # The default tolerance: the standard error of the inner Monte Carlo price at the center of the box (the median over the
 # log-moneyness nodes: the largest, that of the deep in-the-money calls, is mostly the noise of the forward, which the
 # seeded nodes share): an interpolation error below the Monte Carlo error buys nothing (design choice 1).
-function default_tol(inner::MonteCarloConfiguration, model, idx, und, zero_rate, T, strikes, θc)
-    var = FinancialMonteCarlo.variance(node_model(model, idx, θc), und, zero_rate, inner, call_put_smile(T, strikes))
+function default_tol(inner::MonteCarloConfiguration, model, params, und, zero_rate, T, strikes, θc)
+    var = FinancialMonteCarlo.variance(node_model(model, params, θc), und, zero_rate, inner, call_put_smile(T, strikes))
     return sqrt(median(var) / inner.Nsim), 1
 end
 # A method without randomness: a relative tolerance on the scale of the spot
-default_tol(::AbstractMethod, model, idx, und, zero_rate, T, strikes, θc) = sqrt(eps(float(typeof(und.S0)))) * und.S0, 0
+default_tol(::AbstractMethod, model, params, und, zero_rate, T, strikes, θc) = sqrt(eps(float(typeof(und.S0)))) * und.S0, 0
 
 # Largest |c| over the last two degrees of each dimension
 function trailing(coefs::AbstractArray{<:Any, N}) where {N}
@@ -89,7 +80,7 @@ function trailing(coefs::AbstractArray{<:Any, N}) where {N}
     end
 end
 
-@muladd function fit_maturity(method::ChebyshevProxyMethod, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve, params::Tuple, idx::Tuple, T::Number)
+@muladd function fit_maturity(method::ChebyshevProxyMethod, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve, params::Tuple, T::Number)
     d = length(params)
     N = d + 1
     lb, ub = box_bounds(method.box, params)
@@ -102,7 +93,7 @@ end
 
     knodes(nk) = chebpoints(nk, lb[N], ub[N])
     θc = Tuple(center(lb, ub))[1:d]
-    tol_, extra_calls = isnothing(method.tol) ? default_tol(method.inner, model, idx, und, zero_rate, T, forward .* exp.(knodes(nmin[N])), θc) : (method.tol, 0)
+    tol_, extra_calls = isnothing(method.tol) ? default_tol(method.inner, model, params, und, zero_rate, T, forward .* exp.(knodes(nmin[N])), θc) : (method.tol, 0)
     tol = tol_
 
     # Prices by parameter node, keyed by the exact position j / n of the node in each parameter dimension: the Chebyshev
@@ -122,7 +113,7 @@ end
             key = (ntuple(i -> (I[i] - 1) // deg[i], Val(d)), nkp)
             get!(cache, key) do
                 calls[] += 1
-                price_node(method.inner, model, idx, ntuple(i -> nodes[i][I[i]], Val(d)), und, zero_rate, T, strikes)
+                price_node(method.inner, model, params, ntuple(i -> nodes[i][I[i]], Val(d)), und, zero_rate, T, strikes)
             end
         end
         calls_ = Array{eltype(first(smiles)[1]), N}(undef, map(n -> n + 1, deg))
@@ -169,7 +160,7 @@ end
     dcall = ntuple(i -> chebder_dim(call.coefs, i), Val(d))
     dput = ntuple(i -> chebder_dim(put.coefs, i), Val(d))
     slice = ChebyshevSlice(T, call, put, dcall, dput, forward)
-    validation = validate(method, slice, model, idx, und, zero_rate, T, lb, ub, deg[N], rT / T, dT / T, calls)
+    validation = validate(method, slice, model, params, und, zero_rate, T, lb, ub, deg[N], rT / T, dT / T, calls)
     report = (T = T, params = params, degrees = deg, status = Tuple(status), trailing = tr, floor = maximum(tr), tol = tol, calls = calls[], nodes = prod(map(n -> n + 1, deg[1:d])) * (priced_degree(deg[N]) + 1), validation...)
     return slice, report
 end
@@ -186,8 +177,8 @@ safe_impv(S0, K, r, T, price, d) =
 # between the Chebyshev nodes, against the inner pricer. The implied volatility error is reported on the points whose
 # Black-Scholes vega is at least the threshold: the large volatility errors sit in the deep in-the-money, low volatility
 # corner, where the price carries almost no volatility (design choice 3).
-@muladd function validate(method, slice, model, idx, und, zero_rate, T, lb, ub, nk, r, dv, calls)
-    d = length(idx)
+@muladd function validate(method, slice, model, params, und, zero_rate, T, lb, ub, nk, r, dv, calls)
+    d = length(params)
     N = d + 1
     Td = eltype(lb)
     vega_threshold = something(method.vega_threshold, und.S0 / 100)
@@ -200,7 +191,7 @@ safe_impv(S0, K, r, T, price, d) =
     nvega, failures = 0, 0
     for _ = 1:method.nvalidation
         θ = ntuple(i -> lb[i] + rand(rng, Td) * (ub[i] - lb[i]), Val(d))
-        ref, refput = price_node(method.inner, model, idx, θ, und, zero_rate, T, strikes)
+        ref, refput = price_node(method.inner, model, params, θ, und, zero_rate, T, strikes)
         calls[] += 1
         xθ = ntuple(i -> to_unit(θ[i], lb[i], ub[i]), Val(d))
         prx = smile_values(slice, xθ, xk, fill(true, nk))

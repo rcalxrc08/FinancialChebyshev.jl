@@ -77,25 +77,20 @@ maturities. The model must be of the fitted type with the parameters that were n
 and the zero rate those of the fit. `proxy.report` holds one `NamedTuple` per maturity: degrees, why each dimension
 stopped, trailing coefficients, inner calls and the errors measured on the validation points.
 """
-struct FittedChebyshevProxy{Params, Idx, M <: BaseProcess, U <: AbstractUnderlying, Z <: AbstractZeroRateCurve, S <: ChebyshevSlice, R} <: AbstractMethod
+struct FittedChebyshevProxy{Params, M <: BaseProcess, U <: AbstractUnderlying, Z <: AbstractZeroRateCurve, S <: ChebyshevSlice, R} <: AbstractMethod
     model::M
     und::U
     zero_rate::Z
     slices::Vector{S}
     report::Vector{R}
-    function FittedChebyshevProxy{Params, Idx}(model::M, und::U, zero_rate::Z, slices::Vector{S}, report::Vector{R}) where {Params, Idx, M, U, Z, S, R}
-        return new{Params, Idx, M, U, Z, S, R}(model, und, zero_rate, slices, report)
+    function FittedChebyshevProxy{Params}(model::M, und::U, zero_rate::Z, slices::Vector{S}, report::Vector{R}) where {Params, M, U, Z, S, R}
+        return new{Params, M, U, Z, S, R}(model, und, zero_rate, slices, report)
     end
 end
 
-# The names of the fitted parameters, and their positions in FinancialMonteCarlo.get_parameters(model): both in the type,
-# so that reading them from a model is inferred
+# The names of the fitted parameters, in the type: reading them from a model by name (FinancialMonteCarlo's NamedTuple
+# get_parameters, 0.12) is inferred
 fitted_parameters(::FittedChebyshevProxy{Params}) where {Params} = Params
-fitted_indices(::FittedChebyshevProxy{Params, Idx}) where {Params, Idx} = Idx
-
-# The positions of `params` in get_parameters(model), from FinancialMonteCarlo's parameter_names (every parameter of the
-# model is a scalar, see check_fit_parameters)
-parameter_indices(model::BaseProcess, params::Tuple) = map(p -> findfirst(==(p), FinancialMonteCarlo.parameter_names(typeof(model))), params)
 maturities(proxy::FittedChebyshevProxy) = [slice.T for slice in proxy.slices]
 
 # The proxy is evaluated on the CPU, on one thread.
@@ -138,12 +133,11 @@ end
 # The model, underlying and zero rate given to pricer must be those of the fit, except the fitted parameters.
 function check_pricing_inputs(proxy::FittedChebyshevProxy, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve)
     Base.typename(typeof(model)) === Base.typename(typeof(proxy.model)) || throw(ArgumentError("the proxy was fitted on a $(nameof(typeof(proxy.model))), not on a $(nameof(typeof(model)))"))
-    names = FinancialMonteCarlo.parameter_names(typeof(model))
     given = FinancialMonteCarlo.get_parameters(model)
     fitted = FinancialMonteCarlo.get_parameters(proxy.model)
-    for i in eachindex(given, fitted)
-        i in fitted_indices(proxy) && continue
-        given[i] == fitted[i] || throw(ArgumentError("the parameter $(names[i]) is not a dimension of the proxy: it must stay at its fitted value $(fitted[i]), not $(given[i])"))
+    for name in keys(given)
+        name in fitted_parameters(proxy) && continue
+        getfield(given, name) == getfield(fitted, name) || throw(ArgumentError("the parameter $name is not a dimension of the proxy: it must stay at its fitted value $(getfield(fitted, name)), not $(getfield(given, name))"))
     end
     (und.S0 == proxy.und.S0 && dividend(und) == dividend(proxy.und)) || throw(ArgumentError("the underlying must be the one of the fit, $(proxy.und)"))
     zero_rate.r == proxy.zero_rate.r || throw(ArgumentError("the zero rate must be the one of the fit, $(proxy.zero_rate)"))
@@ -183,4 +177,3 @@ ChainRulesCore.@non_differentiable check_pricing_inputs(::Any, ::Any, ::Any, ::A
 ChainRulesCore.@non_differentiable slice_index(::Any, ::Any)
 ChainRulesCore.@non_differentiable check_box(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable check_lengths(::Any, ::Any)
-ChainRulesCore.@non_differentiable parameter_indices(::Any, ::Any)

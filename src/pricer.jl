@@ -1,10 +1,10 @@
 # pricer with a fitted proxy: the call or the put interpolant of the maturity. A single option goes through
 # FastChebInterp (its own rrule), a smile through the kernel of clenshaw.jl.
 
-# The fitted parameters of the model, a tuple in the order of the fit, read through FinancialMonteCarlo.get_parameters
+# The fitted parameters of the model, a tuple in the order of the fit, read by name (no allocation)
 function proxy_parameters(proxy::FittedChebyshevProxy, model::BaseProcess)
     p = FinancialMonteCarlo.get_parameters(model)
-    return map(i -> p[i], fitted_indices(proxy))
+    return map(name -> getfield(p, name), fitted_parameters(proxy))
 end
 
 unit_parameters(slice::ChebyshevSlice, θ::Tuple) = ntuple(i -> to_unit(θ[i], slice.call.lb[i], slice.call.ub[i]), Val(length(θ)))
