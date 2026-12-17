@@ -10,8 +10,11 @@ const LOGMONEYNESS = :logmoneyness
 A Chebyshev proxy of the pricing method `inner` (a `MonteCarloConfiguration`, a FinancialFFT or VibratoMonteCarlo
 method, ...) over `box`, a `NamedTuple` of `(lower, upper)` bounds: one entry per model parameter that the proxy may
 vary and one for the log-moneyness `log(K / F)`, `F` the forward, named `logmoneyness`. For instance
-`(σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3))`. [`fit`](@ref) turns it into a [`FittedChebyshevProxy`](@ref), the
-method that `pricer` accepts.
+`(σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3))`. The names are those of `FinancialMonteCarlo.get_parameters` of the
+model (a `ShiftedProcess` adds its shift `α` to those of its inner model). A tuple parameter (the volatilities `η` or the
+weights `λ` of a `LogNormalMixture`) takes a tuple of bounds with one entry per element, `nothing` for the elements
+that stay fixed: `η = (nothing, (0.2, 0.4))`; [`fit`](@ref) then names the element `(:η, 2)`. [`fit`](@ref) turns it
+into a [`FittedChebyshevProxy`](@ref), the method that `pricer` accepts.
 
 # Keywords
 - `tol`: the price tolerance of the trailing Chebyshev coefficients. `nothing` (the default): the standard error of
@@ -42,10 +45,13 @@ struct ChebyshevProxyMethod{M <: AbstractMethod, B <: NamedTuple, R, D1, D2, P <
     end
 end
 
+valid_bounds(bounds) = bounds isa Tuple{Real, Real} && isfinite(bounds[1]) && isfinite(bounds[2]) && bounds[1] < bounds[2]
+valid_element_bounds(bounds) = bounds isa Tuple && any(!isnothing, bounds) && all(b -> isnothing(b) || valid_bounds(b), bounds)
+
 function check_method_settings(box::NamedTuple, tol, mindegree, maxdegree, plateau, nvalidation)
     haskey(box, LOGMONEYNESS) || throw(ArgumentError("the box needs the bounds of the log-moneyness log(K / F): add `$LOGMONEYNESS = (lower, upper)`"))
     for (name, bounds) in pairs(box)
-        (bounds isa Tuple{Real, Real} && isfinite(bounds[1]) && isfinite(bounds[2]) && bounds[1] < bounds[2]) || throw(ArgumentError("the bounds of $name must be a tuple (lower, upper) of finite numbers with lower < upper, not $bounds"))
+        valid_bounds(bounds) || (name !== LOGMONEYNESS && valid_element_bounds(bounds)) || throw(ArgumentError("the bounds of $name must be a tuple (lower, upper) of finite numbers with lower < upper, or for a tuple parameter one such tuple or `nothing` per element, not $bounds"))
     end
     isnothing(tol) || tol > 0 || throw(DomainError(tol, "tol must be positive"))
     all(>(0), mindegree) || throw(DomainError(mindegree, "the degrees must be positive"))
@@ -88,6 +94,25 @@ struct FittedChebyshevProxy{Params, M <: BaseProcess, U <: AbstractUnderlying, Z
     end
 end
 
+## The dimensions of the proxy: a scalar parameter by its name in get_parameters, `:σ`, or the element i of a tuple
+## parameter, `(:η, i)`. Read from and written into the NamedTuple of get_parameters, never from the fields of the model.
+
+parameter_key(name::Symbol) = name
+parameter_key(name::AbstractString) = Symbol(name)
+parameter_key(key::Tuple{Union{Symbol, AbstractString}, Integer}) = (Symbol(key[1]), Int(key[2]))
+parameter_key(key) = throw(ArgumentError("a dimension of the proxy is a parameter name, :σ, or an element of a tuple parameter, (:η, 2) (params = ((:η, 2),) for that element alone), not $(repr(key))"))
+
+parameter_value(values::NamedTuple, name::Symbol) = getfield(values, name)
+parameter_value(values::NamedTuple, key::Tuple{Symbol, Int}) = getfield(values, key[1])[key[2]]
+
+with_parameter(values::NamedTuple, name::Symbol, x) = merge(values, NamedTuple{(name,)}((x,)))
+with_parameter(values::NamedTuple, key::Tuple{Symbol, Int}, x) = with_parameter(values, key[1], Base.setindex(getfield(values, key[1]), x, key[2]))
+with_parameters(values::NamedTuple, ::Tuple{}, ::Tuple{}) = values
+with_parameters(values::NamedTuple, keys::Tuple, θ::Tuple) = with_parameters(with_parameter(values, first(keys), first(θ)), Base.tail(keys), Base.tail(θ))
+
+parameter_bounds(box::NamedTuple, name::Symbol) = box[name]
+parameter_bounds(box::NamedTuple, key::Tuple{Symbol, Int}) = box[key[1]][key[2]]
+
 # The names of the fitted parameters, in the type: reading them from a model by name (FinancialMonteCarlo's NamedTuple
 # get_parameters, 0.12) is inferred
 fitted_parameters(::FittedChebyshevProxy{Params}) where {Params} = Params
@@ -113,13 +138,28 @@ check_inner(inner::ChebyshevProxyMethod) = throw(ArgumentError("the inner method
 function check_fit_parameters(method::ChebyshevProxyMethod, model::BaseProcess, params::Tuple)
     isempty(params) && throw(ArgumentError("params must name at least one model parameter"))
     allunique(params) || throw(ArgumentError("params has repeated names: $params"))
-    names = FinancialMonteCarlo.parameter_names(typeof(model))
-    FinancialMonteCarlo.parameter_count(typeof(model)) == length(names) || throw(ArgumentError("$(nameof(typeof(model))) has parameters that are not scalars: not supported yet as a model of the proxy"))
-    for p in params
-        p === LOGMONEYNESS && throw(ArgumentError("$LOGMONEYNESS is not a model parameter: it is always a dimension of the proxy"))
-        p in names || throw(ArgumentError("$(nameof(typeof(model))) has no parameter $p; its parameters are $names"))
-        haskey(method.box, p) || throw(ArgumentError("the box has no bounds for $p"))
+    values = FinancialMonteCarlo.get_parameters(model)
+    for key in params
+        check_parameter_key(method.box, values, nameof(typeof(model)), key)
     end
+    return nothing
+end
+
+function check_parameter_key(box::NamedTuple, values::NamedTuple, model, name::Symbol)
+    name === LOGMONEYNESS && throw(ArgumentError("$LOGMONEYNESS is not a model parameter: it is always a dimension of the proxy"))
+    haskey(values, name) || throw(ArgumentError("$model has no parameter $name; its parameters are $(keys(values))"))
+    getfield(values, name) isa Number || throw(ArgumentError("the parameter $name of $model is a tuple: name one of its elements, ($(repr(name)), i)"))
+    (haskey(box, name) && valid_bounds(box[name])) || throw(ArgumentError("the box has no bounds (lower, upper) for $name"))
+    return nothing
+end
+function check_parameter_key(box::NamedTuple, values::NamedTuple, model, key::Tuple{Symbol, Int})
+    name, i = key
+    haskey(values, name) || throw(ArgumentError("$model has no parameter $name; its parameters are $(keys(values))"))
+    value = getfield(values, name)
+    value isa Tuple || throw(ArgumentError("the parameter $name of $model is not a tuple: name it alone, $(repr(name)), not $key"))
+    n = length(value)
+    1 <= i <= n || throw(ArgumentError("the parameter $name of $model has $n elements: $key is not one of them"))
+    (haskey(box, name) && box[name] isa Tuple && length(box[name]) == n && valid_bounds(box[name][i])) || throw(ArgumentError("the box needs `$name = (b1, ..., b$n)`, one (lower, upper) or `nothing` per element of $name, with bounds for the element $i"))
     return nothing
 end
 
@@ -130,18 +170,37 @@ function check_maturities(Ts::AbstractVector)
     return nothing
 end
 
+# The same kind of model, whatever its number types: the same type name, and so for the models it wraps (the inner model
+# of a ShiftedProcess), read from the type parameters at compile time
+model_type_match(A::DataType, B::DataType) = Base.typename(A) === Base.typename(B) && all(map(wrapped_type_match, Tuple(A.parameters), Tuple(B.parameters)))
+wrapped_type_match(a, b) = !(a isa DataType && a <: BaseProcess) || (b isa DataType && model_type_match(a, b))
+@generated same_model_type(::Type{A}, ::Type{B}) where {A, B} = model_type_match(A, B)
+
 # The model, underlying and zero rate given to pricer must be those of the fit, except the fitted parameters.
 function check_pricing_inputs(proxy::FittedChebyshevProxy, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve)
-    Base.typename(typeof(model)) === Base.typename(typeof(proxy.model)) || throw(ArgumentError("the proxy was fitted on a $(nameof(typeof(proxy.model))), not on a $(nameof(typeof(model)))"))
+    same_model_type(typeof(model), typeof(proxy.model)) || throw(ArgumentError("the proxy was fitted on a $(nameof(typeof(proxy.model))), not on a $(nameof(typeof(model)))"))
     given = FinancialMonteCarlo.get_parameters(model)
     fitted = FinancialMonteCarlo.get_parameters(proxy.model)
-    for name in keys(given)
-        name in fitted_parameters(proxy) && continue
-        getfield(given, name) == getfield(fitted, name) || throw(ArgumentError("the parameter $name is not a dimension of the proxy: it must stay at its fitted value $(getfield(fitted, name)), not $(getfield(given, name))"))
-    end
+    keys(given) == keys(fitted) || throw(ArgumentError("the proxy was fitted on a model with the parameters $(keys(fitted)), not $(keys(given))"))
+    # map over the tuples, unrolled: the parameters may mix scalars and tuples
+    params = fitted_parameters(proxy)
+    map((name, g, f) -> check_fixed_parameter(params, name, g, f), keys(given), Tuple(given), Tuple(fitted))
     (und.S0 == proxy.und.S0 && dividend(und) == dividend(proxy.und)) || throw(ArgumentError("the underlying must be the one of the fit, $(proxy.und)"))
     zero_rate.r == proxy.zero_rate.r || throw(ArgumentError("the zero rate must be the one of the fit, $(proxy.zero_rate)"))
     return nothing
+end
+
+# A parameter that is not a dimension of the proxy (for a tuple, each element that is not one) keeps its fitted value
+function check_fixed_parameter(params::Tuple, name::Symbol, given, fitted)
+    name in params && return nothing
+    given == fitted && return nothing
+    if given isa Tuple && fitted isa Tuple && length(given) == length(fitted)
+        for i in eachindex(given, fitted)
+            ((name, i) in params || given[i] == fitted[i]) || throw(ArgumentError("the element $i of $name is not a dimension of the proxy: it must stay at its fitted value $(fitted[i]), not $(given[i])"))
+        end
+        return nothing
+    end
+    throw(ArgumentError("the parameter $name is not a dimension of the proxy: it must stay at its fitted value $fitted, not $given"))
 end
 
 function slice_index(proxy::FittedChebyshevProxy, T::Number)
@@ -172,6 +231,8 @@ end
 ChainRulesCore.@non_differentiable check_method_settings(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable check_inner(::Any)
 ChainRulesCore.@non_differentiable check_fit_parameters(::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable check_parameter_key(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable check_fixed_parameter(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable check_maturities(::Any)
 ChainRulesCore.@non_differentiable check_pricing_inputs(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable slice_index(::Any, ::Any)

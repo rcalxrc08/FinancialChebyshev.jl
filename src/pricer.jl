@@ -4,7 +4,7 @@
 # The fitted parameters of the model, a tuple in the order of the fit, read by name (no allocation)
 function proxy_parameters(proxy::FittedChebyshevProxy, model::BaseProcess)
     p = FinancialMonteCarlo.get_parameters(model)
-    return map(name -> getfield(p, name), fitted_parameters(proxy))
+    return map(key -> parameter_value(p, key), fitted_parameters(proxy))
 end
 
 unit_parameters(slice::ChebyshevSlice, θ::Tuple) = ntuple(i -> to_unit(θ[i], slice.call.lb[i], slice.call.ub[i]), Val(length(θ)))

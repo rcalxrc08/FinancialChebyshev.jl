@@ -63,3 +63,23 @@ added after the report, 2026-12-17), #5.
   unit log-moneyness, then one broadcast of the 1-D Clenshaw; the box check runs in unit coordinates. The closed form of
   the tests is FinancialClosedForms' `AnalyticMethod` (test dependency, from rcalxrc08/LocalRegistry, which CI adds).
 - **Why:** owner review on PR #6: no hand-written duplicates of the ecosystem's code, no bounds checks in hot loops.
+
+## D-009 Tuple elements and the shift as dimensions (#7, 2026-12-17)
+
+- **Decision:** a dimension of the proxy is a key of `get_parameters(model)` naming a scalar (`:σ`, and `:α` for a
+  `ShiftedProcess`, whose `get_parameters` is flat since FinancialMonteCarlo 0.12) or `(name, i)`, the element `i` of a
+  tuple parameter (`(:η, 2)`). The box mirrors the shape of `get_parameters`: `(lower, upper)` for a scalar, one
+  `(lower, upper)` or `nothing` per element for a tuple. The nodes are set by `set_parameters!` with the whole
+  `get_parameters` NamedTuple, the elements replaced by `Base.setindex`; pricing reads them from `get_parameters`. The
+  model check compares the type names recursively through the type parameters that are models (a `ShiftedProcess` of
+  Bachelier is not one of Black-Scholes), at compile time (`@generated`); the fixed-parameter check is a `map` over
+  the tuples (a loop over a NamedTuple that mixes scalars and tuples allocated 12 times per call).
+- **Why:** the box keeps the shape of the model's parameters, so no synthetic names (`η_2`); `params = (:η, 2)` is two
+  names and is refused with a message pointing to `((:η, 2),)`. A whole tuple `:η` is refused rather than expanded,
+  so that every dimension is explicit in `params` and in the report.
+- **Tests:** LogNormalMixture, ShiftedProcess of Black-Scholes and of the mixture against FinancialClosedForms'
+  `AnalyticMethod`; Heston, Merton, Kou, NIG with FinancialFFT's `CosMethod(512)` as inner method and reference;
+  Bachelier (no Fourier or closed form pricer in the ecosystem) with a seeded Monte Carlo. Copulas stay out of scope.
+- **Timing** (12-strike smile, BenchmarkTools median, fresh processes, Julia 1.12.7): BS (σ) 2.05 μs and VG (σ, θ)
+  1.2-1.3 μs, unchanged from main; shifted mixture over ((:η, 2), :α) at tol 1e-8 (17×17×33 coefficients) 14-15 μs,
+  against 1.25 μs for `AnalyticMethod` itself (a closed form is faster than its proxy, as the README says).
