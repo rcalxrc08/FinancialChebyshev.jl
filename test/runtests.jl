@@ -1,4 +1,4 @@
-using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms, Test
+using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms, FinancialFFT, Test
 using ForwardDiff, Zygote, FiniteDifferences
 using FinancialMonteCarlo: EuropeanOptionSmile, set_parameters!
 
@@ -15,6 +15,21 @@ const flags = [isodd(i) for i in eachindex(Ks)]
 const smile = EuropeanOptionSmile(T, collect(Ks), flags)
 
 fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
+
+# A smile between the log-moneyness nodes of the box (-0.4, 0.25), calls and puts
+const Kin = F .* exp.(range(-0.35, 0.2; length = 9))
+const smin = EuropeanOptionSmile(T, collect(Kin), [isodd(i) for i in eachindex(Kin)])
+
+# Fit `params` of `model` with `inner` over `box`, then compare the proxy with `reference` at the parameter points `θs`
+function check_model(inner, model, params, box, θs, reference; atol, kw...)
+    proxy = fit(ChebyshevProxyMethod(inner, box; kw...), model, und, rf; params = params, T = T)
+    rep = only(proxy.report)
+    for θ in θs
+        m = set_parameters!(model, θ)
+        @test pricer(m, und, rf, proxy, smin) ≈ pricer(m, und, rf, reference, smin) atol = atol
+    end
+    return proxy, rep
+end
 
 @testset "FinancialChebyshev" begin
     @testset "settings" begin
@@ -111,6 +126,70 @@ fd(f, x) = FiniteDifferences.grad(central_fdm(5, 1), f, x)[1]
         # a surface of the fitted maturities, through FinancialMonteCarlo's loop over the smiles
         surface = FinancialMonteCarlo.EuropeanOptionSurface([0.5, T], [collect(K2), collect(K2)], [fill(true, 5), fill(false, 5)])
         @test pricer(m2, und, rf, vgproxy, surface) ≈ vcat(pricer(m2, und, rf, vgproxy, EuropeanOptionSmile(0.5, collect(K2), fill(true, 5))), pricer(m2, und, rf, vgproxy, EuropeanOptionSmile(T, collect(K2), fill(false, 5))))
+    end
+
+    @testset "tuple elements and the shift as dimensions (#7)" begin
+        box_lm = (logmoneyness = (-0.4, 0.25),)
+        # the second volatility and the first weight of a lognormal mixture, against FinancialClosedForms
+        lnm = LogNormalMixture((0.15, 0.3), (0.6,))
+        mixbox = (η = (nothing, (0.2, 0.4)), λ = ((0.4, 0.8),), box_lm...)
+        proxy, rep = check_model(AnalyticMethod(), lnm, ((:η, 2), (:λ, 1)), mixbox, [(η = (0.15, 0.23), λ = (0.47,)), (η = (0.15, 0.37), λ = (0.71,))], AnalyticMethod(); atol = 1e-6, tol = 1e-8, maxdegree = 64)
+        @info "LogNormalMixture over (η[2], λ[1])" rep
+        @test rep.price_error < 1e-6
+        @test FinancialChebyshev.fitted_parameters(proxy) == ((:η, 2), (:λ, 1))
+        # the element of η that is not a dimension must stay at its fitted value; the other is checked against the box
+        @test_throws ArgumentError pricer(LogNormalMixture((0.16, 0.3), (0.6,)), und, rf, proxy, smin)
+        @test_throws DomainError pricer(LogNormalMixture((0.15, 0.45), (0.6,)), und, rf, proxy, smin)
+        @test pricer(LogNormalMixture((0.15, 0.3), (0.6,)), und, rf, proxy, smin) isa Vector{Float64}
+        # the shift of a displaced diffusion, with its volatility
+        shifted = ShiftedProcess(BlackScholesProcess(0.2), 0.1)
+        sproxy, srep = check_model(AnalyticMethod(), shifted, (:σ, :α), (σ = (0.15, 0.3), α = (0.0, 0.3), box_lm...), [(σ = 0.17, α = 0.05), (σ = 0.27, α = 0.22)], AnalyticMethod(); atol = 1e-6, tol = 1e-8, maxdegree = 64)
+        @info "ShiftedProcess(BlackScholesProcess) over (σ, α)" srep
+        # another inner model, with the same parameter names, is another model
+        @test_throws ArgumentError pricer(ShiftedProcess(BachelierProcess(0.2), 0.1), und, rf, sproxy, smin)
+        @test_throws DomainError pricer(ShiftedProcess(BlackScholesProcess(0.2), 0.35), und, rf, sproxy, smin)
+        sloss(x) = sum(abs2, pricer(set_parameters!(shifted, x), und, rf, sproxy, smin))
+        for x in ([0.21, 0.13], [0.26, 0.04])
+            g = fd(sloss, x)
+            @test ForwardDiff.gradient(sloss, x) ≈ g rtol = 1e-6
+            @test Zygote.gradient(sloss, x)[1] ≈ g rtol = 1e-6
+        end
+        # a tuple element and the shift together: the shifted mixture
+        smix = ShiftedProcess(lnm, 0.1)
+        check_model(AnalyticMethod(), smix, ((:η, 2), :α), (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), box_lm...), [(η = (0.15, 0.27), λ = (0.6,), α = 0.17)], AnalyticMethod(); atol = 1e-6, tol = 1e-8, maxdegree = 64)
+        # Float32
+        lnm32 = LogNormalMixture((0.15f0, 0.3f0), (0.6f0,))
+        und32, rf32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
+        p32 = fit(ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, (0.2f0, 0.4f0)), logmoneyness = (-0.4f0, 0.25f0)); maxdegree = 32), lnm32, und32, rf32; params = ((:η, 2),), T = 1.0f0)
+        @test eltype(pricer(LogNormalMixture((0.15f0, 0.33f0), (0.6f0,)), und32, rf32, p32, EuropeanOptionSmile(1.0f0, Float32.(smin.K), smin.isCall))) == Float32
+        # the errors of the API
+        @test_throws ArgumentError ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, nothing), box_lm...))
+        @test_throws ArgumentError ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, (0.4, 0.2)), box_lm...))
+        @test_throws ArgumentError ChebyshevProxyMethod(AnalyticMethod(), (logmoneyness = ((-0.4, 0.25),),))
+        method = ChebyshevProxyMethod(AnalyticMethod(), mixbox)
+        @test_throws ArgumentError fit(method, lnm, und, rf; params = (:η,), T = T)          # a tuple: name an element
+        @test_throws ArgumentError fit(method, lnm, und, rf; params = (:η, 2), T = T)        # two names, 2 is not one
+        @test_throws ArgumentError fit(method, lnm, und, rf; params = ((:η, 3),), T = T)     # no third element
+        @test_throws ArgumentError fit(method, lnm, und, rf; params = ((:η, 1),), T = T)     # no bounds for η[1]
+        @test_throws ArgumentError fit(method, BlackScholesProcess(0.2), und, rf; params = ((:σ, 1),), T = T)
+        @test_throws ArgumentError fit(ChebyshevProxyMethod(AnalyticMethod(), (η = ((0.2, 0.4),), box_lm...)), lnm, und, rf; params = ((:η, 1),), T = T)
+    end
+
+    @testset "other models: Heston, Merton, Kou, NIG (FinancialFFT), Bachelier (seeded Monte Carlo)" begin
+        box_lm = (logmoneyness = (-0.4, 0.25),)
+        cos = CosMethod(512)
+        # FinancialFFT is both the inner method and the reference: the proxy error alone, off the nodes
+        for (model, params, box, θs) in ((HestonProcess(0.3, 0.2, 0.0, 1.5, -0.6, 0.04), (:σ₀, :ρ), (σ₀ = (0.15, 0.3), ρ = (-0.8, -0.3)), [(σ₀ = 0.17, ρ = -0.71), (σ₀ = 0.26, ρ = -0.37)]), (MertonProcess(0.2, 1.0, -0.05, 0.1), (:σ, :λ), (σ = (0.1, 0.3), λ = (0.5, 2.0)), [(σ = 0.13, λ = 0.7), (σ = 0.27, λ = 1.8)]), (KouProcess(0.2, 1.0, 0.4, 10.0, 15.0), (:σ, :p), (σ = (0.1, 0.3), p = (0.2, 0.6)), [(σ = 0.14, p = 0.25), (σ = 0.28, p = 0.55)]), (NormalInverseGaussianProcess(0.2, -0.1, 0.2), (:θ, :κ), (θ = (-0.2, 0.0), κ = (0.1, 0.4)), [(θ = -0.17, κ = 0.13), (θ = -0.03, κ = 0.37)]))
+            proxy, rep = check_model(cos, model, params, merge(box, box_lm), θs, cos; atol = 1e-5, maxdegree = 32)
+            @info "$(nameof(typeof(model))) over $params, CosMethod inner" rep
+            @test all(s -> s in (:tol, :plateau), rep.status)
+            @test rep.price_error < 1e-5
+        end
+        # Bachelier (no Fourier or closed form pricer in the ecosystem): the proxy reproduces the same-seed Monte Carlo
+        mc = MonteCarloConfiguration(20_000, 1; seed = 5)
+        proxy, rep = check_model(mc, BachelierProcess(20.0), (:σ,), (σ = (15.0, 25.0), box_lm...), [(σ = 16.3,), (σ = 23.9,)], mc; atol = 0.05, maxdegree = 16)
+        @info "Bachelier over σ, seeded Monte Carlo inner" rep
+        @test rep.price_error < rep.tol  # below the Monte Carlo standard error, the default tol
     end
 
     @testset "refusal of an unseeded Monte Carlo" begin

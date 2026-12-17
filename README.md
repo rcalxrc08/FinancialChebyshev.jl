@@ -44,6 +44,24 @@ ForwardDiff.gradient(loss, [0.25])
 Zygote.gradient(loss, [0.25])
 ```
 
+### Other models: tuple elements and the shift
+
+The dimensions of the proxy are named as in FinancialMonteCarlo's `get_parameters(model)`: any scalar model (Heston,
+Merton, Kou, NIG, Bachelier, Variance Gamma, ...), and the shift `α` of a `ShiftedProcess`, whose names are those of its
+inner model followed by `α`. An element of a tuple parameter (the volatilities `η` and the weights `λ` of a
+`LogNormalMixture`) is a dimension `(name, i)`; its box entry has one `(lower, upper)` per element, `nothing` for the
+elements that stay fixed:
+
+```julia
+using FinancialClosedForms   # AnalyticMethod
+model = ShiftedProcess(LogNormalMixture((0.15, 0.3), (0.6,)), 0.1)
+method = ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), logmoneyness = (-0.5, 0.3)))
+proxy = fit(method, model, und, rate; params = ((:η, 2), :α), T = 1.0)
+pricer(ShiftedProcess(LogNormalMixture((0.15, 0.27), (0.6,)), 0.17), und, rate, proxy, smile)
+```
+
+Copulas (matrix parameters) are not supported.
+
 ## Behaviour
 
 - **Degrees:** per dimension, doubled from `mindegree` until the trailing coefficients fall below `tol`, or a doubling
@@ -58,7 +76,8 @@ Zygote.gradient(loss, [0.25])
 - **Monte Carlo:** `fit` refuses a `MonteCarloConfiguration` with `reseed = false` (`ArgumentError`): without the same
   random numbers at every node the price is noise along the parameters and the proxy is worse than one Monte Carlo
   price. The proxy reproduces its inner pricer, Monte Carlo error included: amortize an accurate inner pricer.
-- **Box:** a parameter or a strike outside it throws a `DomainError`. The other parameters of the model, the underlying
+- **Box:** a parameter or a strike outside it throws a `DomainError`. The other parameters of the model (and the
+  elements of a tuple parameter that are not dimensions), the model type (and that of a wrapped model), the underlying
   and the zero rate must be those of the fit (`ArgumentError`).
 - **Smiles:** the parameter dimensions are contracted once, then one 1-D Clenshaw per strike, with its own reverse
   rule (`ChainRulesCore.rrule`); a single option goes through FastChebInterp. `Float32` inputs give `Float32` prices.

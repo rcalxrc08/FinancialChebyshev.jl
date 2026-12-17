@@ -5,10 +5,13 @@
 """
     fit(method::ChebyshevProxyMethod, model, underlying, zero_rate; params = (:σ,), T)
 
-Fit the Chebyshev proxy of `method.inner` for `model` over the parameters `params` (names among
-`FinancialMonteCarlo.parameter_names` of the model, each with bounds in `method.box`) and the log-moneyness, at the maturity or the vector of maturities `T`. The
-other parameters of the model, the underlying and the zero rate are fixed at the given values. Returns a
-[`FittedChebyshevProxy`](@ref), for `pricer`, whose `report` holds the diagnostics of each maturity.
+Fit the Chebyshev proxy of `method.inner` for `model` over the parameters `params` and the log-moneyness, at the
+maturity or the vector of maturities `T`. Each element of `params` is a name of a scalar parameter among the keys of
+`FinancialMonteCarlo.get_parameters(model)` (for a `ShiftedProcess`, those of its inner model and the shift `α`), or
+`(name, i)`, the element `i` of a tuple parameter (`(:η, 2)`, the second volatility of a `LogNormalMixture`); each
+needs bounds in `method.box`. The other parameters of the model, the underlying and the zero rate are fixed at the
+given values. Returns a [`FittedChebyshevProxy`](@ref), for `pricer`, whose `report` holds the diagnostics of each
+maturity.
 
 A `MonteCarloConfiguration` with `reseed = false` is refused (`ArgumentError`): the proxy needs the same random
 numbers at every node.
@@ -18,11 +21,16 @@ numbers at every node.
 method = ChebyshevProxyMethod(MonteCarloConfiguration(100_000, 1), (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)))
 proxy = fit(method, BlackScholesProcess(0.2), Underlying(100.0, 0.01), ZeroRate(0.02); params = (:σ,), T = 1.0)
 pricer(BlackScholesProcess(0.25), Underlying(100.0, 0.01), ZeroRate(0.02), proxy, EuropeanOption(1.0, 105.0))
+
+# the second volatility of a mixture and the shift of a shifted model
+# (AnalyticMethod from FinancialClosedForms)
+mixture = ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), logmoneyness = (-0.5, 0.3)))
+fit(mixture, ShiftedProcess(LogNormalMixture((0.15, 0.3), (0.6,)), 0.1), Underlying(100.0, 0.01), ZeroRate(0.02); params = ((:η, 2), :α), T = 1.0)
 ```
 """
 function fit(method::ChebyshevProxyMethod, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve; params = (:σ,), T)
     check_inner(method.inner)
-    params_ = Tuple(Symbol.(params))
+    params_ = map(parameter_key, Tuple(params))
     check_fit_parameters(method, model, params_)
     Ts = T isa Number ? [T] : collect(T)
     check_maturities(Ts)
@@ -40,15 +48,16 @@ end
 # The box as two SVectors, in the order of params then the log-moneyness, in one floating point type
 function box_bounds(box::NamedTuple, params::Tuple)
     names = (params..., LOGMONEYNESS)
-    lo = map(name -> box[name][1], names)
-    hi = map(name -> box[name][2], names)
+    lo = map(key -> parameter_bounds(box, key)[1], names)
+    hi = map(key -> parameter_bounds(box, key)[2], names)
     Td = float(promote_type(map(typeof, lo)..., map(typeof, hi)...))
     N = length(names)
     return SVector{N, Td}(lo), SVector{N, Td}(hi)
 end
 
-# The model at the parameter node θ: the parameters named `names` set to θ, the others kept (set_parameters! by name)
-node_model(model::BaseProcess, names::Tuple, θ::Tuple) = FinancialMonteCarlo.set_parameters!(model, NamedTuple{names}(θ))
+# The model at the parameter node θ: the parameters (or tuple elements) `keys` set to θ, the others kept (get_parameters,
+# then set_parameters! by name)
+node_model(model::BaseProcess, keys::Tuple, θ::Tuple) = FinancialMonteCarlo.set_parameters!(model, with_parameters(FinancialMonteCarlo.get_parameters(model), keys, θ))
 
 function price_node(inner::AbstractMethod, model::BaseProcess, params::Tuple, θ::Tuple, und, zero_rate, T, strikes::AbstractVector)
     prices = collect(pricer(node_model(model, params, θ), und, zero_rate, inner, call_put_smile(T, strikes)))
