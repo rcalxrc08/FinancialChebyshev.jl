@@ -2,23 +2,65 @@
 
 Chebyshev proxies of slow option pricers, for calibration. Work in progress: no release yet.
 
-`ChebyshevProxyMethod` will wrap any pricing method of the FinancialMonteCarlo.jl ecosystem: Monte Carlo
-(FinancialMonteCarlo.jl, VibratoMonteCarlo.jl), Fourier (FinancialFFT.jl) or closed form (FinancialClosedForms.jl).
-Inside a box of model parameters and log-moneyness, the method replaces the inner pricer with a Chebyshev interpolant.
-The interpolant is fitted once, offline, and evaluated with the Clenshaw recurrence, so a calibration loop no longer
-calls the slow pricer. The interpolation error decays exponentially in the degree for prices analytic in the
-parameters.
+`ChebyshevProxyMethod` wraps any pricing method of the FinancialMonteCarlo.jl ecosystem: Monte Carlo
+(FinancialMonteCarlo.jl, VibratoMonteCarlo.jl), Fourier (FinancialFFT.jl) or closed form. Inside a box of model
+parameters and log-moneyness `log(K / F)`, it replaces the inner pricer with a Chebyshev interpolant. The interpolant
+is fitted once, offline, and evaluated with the Clenshaw recurrence, so a calibration loop no longer calls the slow
+pricer. The interpolation error decays exponentially in the degree for prices analytic in the parameters.
+
+It pays for slow inner pricers (Monte Carlo: a 12-strike smile in microseconds instead of milliseconds), not for
+closed forms or short Fourier sums, which are faster than the proxy. Measurements: the prototype report on
+rcalxrc08/FinancialCalibrator.jl#71 (`bench/chebyshev_prototype_report.md`, branch `claude/chebyshev-prototype`).
 
 Reference: M. Gaß, K. Glau, M. Mahlstedt, M. Mair, *Chebyshev interpolation for parametric option pricing*,
 Finance and Stochastics 22, 701–731 (2018).
 
-## Planned design (rcalxrc08/FinancialCalibrator.jl#71)
+## Usage
 
-- `proxy = fit(ChebyshevProxyMethod(inner, box; tol), model, und, zero_rate)` returns a fitted method that `pricer`
-  accepts.
-- One interpolant per maturity, over the chosen model parameters and the log-moneyness.
-- The degree comes from a tolerance: it is doubled per dimension until the last coefficients fall below `tol`.
-- A full tensor grid at first (FastChebInterp.jl, up to 3-4 dimensions); low-rank tensors later.
-- A price outside the box throws a `DomainError`.
-- Automatic differentiation through the proxy: ForwardDiff and Zygote first.
-- Monte Carlo inner methods use the same random numbers at every node, so the price is smooth in the parameters.
+```julia
+using FinancialChebyshev, FinancialMonteCarlo
+using FinancialMonteCarlo: EuropeanOptionSmile, set_parameters!
+
+und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
+model = BlackScholesProcess(0.2)
+
+# The inner pricer: a seeded Monte Carlo (reseed = true, the default), the same random numbers at every node.
+mc = MonteCarloConfiguration(100_000, 1; seed = 0)
+method = ChebyshevProxyMethod(mc, (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)); maxdegree = 32)
+
+# Offline: one interpolant per maturity over (σ, log-moneyness), the degrees chosen per dimension.
+proxy = fit(method, model, und, rate; params = (:σ,), T = [0.5, 1.0])
+proxy.report[2]   # degrees, why each dimension stopped, trailing coefficients, inner calls, validation errors
+
+# Online: the proxy is a pricing method.
+smile = EuropeanOptionSmile(1.0, [80.0, 90.0, 100.0, 110.0, 120.0], [false, false, true, true, true])
+pricer(BlackScholesProcess(0.25), und, rate, proxy, smile)
+pricer(BlackScholesProcess(0.25), und, rate, proxy, EuropeanOption(1.0, 105.0))
+
+# Gradients in the model parameters, with ForwardDiff or Zygote.
+using ForwardDiff, Zygote
+loss(x) = sum(abs2, pricer(set_parameters!(model, x), und, rate, proxy, smile) .- [1.5, 3.9, 8.6, 4.7, 2.4])
+ForwardDiff.gradient(loss, [0.25])
+Zygote.gradient(loss, [0.25])
+```
+
+## Behaviour
+
+- **Degrees:** per dimension, doubled from `mindegree` until the trailing coefficients fall below `tol`, or a doubling
+  reduces them by less than `plateau` (the noise floor of a Monte Carlo pricer: Chebfun-style chop), or `maxdegree`.
+  The default `tol` is the inner Monte Carlo's standard error at the center of the box (median over the strikes);
+  `sqrt(eps) * S0` for a method without randomness. The fit reports the floor it reached.
+- **Cost:** the log-moneyness nodes are free: one smile call prices all of them (calls and puts, on the same paths)
+  at one parameter node, so a fit costs `Π (nᵢ + 1)` inner calls over the parameter dimensions, plus `nvalidation`.
+- **Errors reported:** the maximum price error, and the implied volatility error on the points with Black-Scholes vega
+  at least `vega_threshold` (default `S0 / 100`), measured against the inner pricer at random parameter points between
+  the log-moneyness nodes. The large volatility errors sit in the deep in-the-money, low-volatility corner of the box.
+- **Monte Carlo:** `fit` refuses a `MonteCarloConfiguration` with `reseed = false` (`ArgumentError`): without the same
+  random numbers at every node the price is noise along the parameters and the proxy is worse than one Monte Carlo
+  price. The proxy reproduces its inner pricer, Monte Carlo error included: amortize an accurate inner pricer.
+- **Box:** a parameter or a strike outside it throws a `DomainError`. The other parameters of the model, the underlying
+  and the zero rate must be those of the fit (`ArgumentError`).
+- **Smiles:** the parameter dimensions are contracted once, then one 1-D Clenshaw per strike, with its own reverse
+  rule (`ChainRulesCore.rrule`); a single option goes through FastChebInterp. `Float32` inputs give `Float32` prices.
+
+CPU only. `fit` will be renamed `init` when rcalxrc08/FinancialMonteCarlo.jl#94 lands.
