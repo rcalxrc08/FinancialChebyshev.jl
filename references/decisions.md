@@ -1,0 +1,55 @@
+# Decisions
+
+_Design decisions, oldest first. Append; a reversed decision gets a new entry that says "supersedes D-NNN"._
+Sources: rcalxrc08/FinancialCalibrator.jl#71 (design and prototype report), rcalxrc08/FinancialChebyshev.jl#1 (choices
+added after the report, 2026-12-17), #5.
+
+## D-001 Explicit fit, then a pricing method
+
+- **Decision:** `proxy = fit(ChebyshevProxyMethod(inner, box; ...), model, und, zero_rate; params, T)`, then
+  `pricer(model, und, zero_rate, proxy, payoff)`. One interpolant per maturity over the chosen parameters and the
+  log-moneyness `log(K / F)`, a full tensor grid through FastChebInterp.
+- **Consequences:** the parameters that are not fitted, the underlying and the zero rate are fixed by the fit and
+  checked at pricing (`ArgumentError`). `fit` becomes `init` when rcalxrc08/FinancialMonteCarlo.jl#94 lands.
+
+## D-002 Adaptive degree per dimension, with a plateau rule (#1, choice 1)
+
+- **Decision:** double the degree of each dimension until its trailing coefficients (largest |c| over its last two
+  degrees, calls and puts) fall below `tol`, or a doubling reduces them by less than `plateau` (default 4), or
+  `maxdegree`; report the floor. Default `tol`: the inner Monte Carlo's standard error at the center of the box (median
+  over the log-moneyness nodes, calls and puts); `sqrt(eps) S0` for a deterministic inner method.
+- **Why:** with a fixed seed the coefficients floor at about 1e-5 (σ) and 4e-5 (log-moneyness) at 1e5 paths; a smaller
+  `tol` would double forever.
+- **Open:** the median is this implementation's choice; the largest standard error (deep in-the-money calls) gave a tol
+  that stopped at degree 8.
+
+## D-003 Seeded Monte Carlo is required (#1, choice 2)
+
+- **Decision:** `fit` refuses a `MonteCarloConfiguration` with `reseed = false` (`ArgumentError` saying why).
+- **Why:** without a fixed seed the σ coefficients never decay and the proxy is 2-3 times worse than one Monte Carlo price.
+
+## D-004 `tol` is a price tolerance; the vol error is reported on the vega ≥ threshold points (#1, choice 3)
+
+- **Decision:** the report holds the maximum price error and the implied-vol error (via `blsimpv`) on the validation
+  points with Black-Scholes vega ≥ `vega_threshold` (default `S0 / 100`), against the inner pricer at `nvalidation`
+  random parameter points (fixed seed) and log-moneyness halfway between the nodes.
+
+## D-005 Own smile kernel with its own rrule (#1, choice 4; #5)
+
+- **Decision:** a smile contracts the parameter dimensions once, then a 1-D Clenshaw per strike (×3.6-×7 in the
+  prototype); `ChainRulesCore.rrule` from the derivative coefficients. A single option goes through FastChebInterp
+  (its own rule). To be merged with FinancialFFT's Clenshaw sums later (#5).
+
+## D-006 Log-moneyness nodes are free; calls and puts both interpolated (#1, choice 5)
+
+- **Decision:** one smile call per parameter node prices every log-moneyness node, calls and puts on the same paths,
+  at the largest log-moneyness degree (a lower degree that divides it uses a subset); parameter nodes are cached across
+  doublings (nested Chebyshev points). Calls and puts get one interpolant each.
+- **Why puts are not from parity:** the inner Monte Carlo's puts differ from its calls minus the exact forward by the
+  Monte Carlo error of the forward (0.09-0.26 in price at 2e4 paths in the tests), so a parity put would not reproduce
+  the inner pricer.
+
+## D-007 The box check is ours (#1, choice 5)
+
+- **Decision:** `DomainError` from a `@non_differentiable` check before evaluation; FastChebInterp would throw
+  `ArgumentError`.

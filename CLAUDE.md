@@ -1,0 +1,33 @@
+# CLAUDE.md
+
+FinancialChebyshev.jl replaces a slow option pricer of the FinancialMonteCarlo ecosystem, inside a box of model
+parameters and log-moneyness, by a tensor Chebyshev interpolant fitted once (`fit`) and evaluated with the Clenshaw
+recurrence. The fitted proxy is a FinancialMonteCarlo pricing method: `pricer(model, underlying, zero_rate, proxy,
+payoff)`. Design: rcalxrc08/FinancialCalibrator.jl#71 and its prototype report, issues #1-#5 of this repository; why
+things are the way they are: `references/decisions.md`.
+
+This workspace follows the Interpretable Context Methodology (layered context): load only what the task needs.
+
+| Layer | Where | What |
+|:--|:--|:--|
+| 0 | this file | identity, map, rules that hold everywhere |
+| 1 | `CONTEXT.md` | which file a task belongs to, what to check after a change |
+| 3 | `references/decisions.md` | the design decisions, with their evidence |
+| 4 | `state/STATUS.md` | what is in flight, open issues, known problems |
+
+Startup: read `state/STATUS.md`, then route the task through `CONTEXT.md`.
+
+Map: `src/FinancialChebyshev.jl` includes `method.jl` (types, validations) → `clenshaw.jl` (smile kernel and its rule)
+→ `fit.jl` (adaptive fit, validation) → `pricer.jl`; `test/runtests.jl` the suite; `.github/workflows/CI.yml` (Julia
+1.10, 1.11, 1.12).
+
+Rules for every change:
+
+- CPU only. Generic floating point type: no `::Float64` nor Float64 literals on the pricing path; `Float32` must work.
+- Validations are named functions marked `ChainRulesCore.@non_differentiable`, called directly; throw `DomainError` /
+  `ArgumentError`, never `@assert`.
+- Black-Scholes through FinancialToolbox (`blsprice`, `blsimpv`, `blsvega`), never hand-written formulas; `@muladd`
+  for every `a * b + c`; no Unicode in new function names.
+- No package that differentiates is a hard dependency (ForwardDiff, Zygote are test dependencies only).
+- Format with `.JuliaFormatter.toml` (JuliaFormatter 1); update `CONTEXT.md`, `references/decisions.md` and
+  `state/STATUS.md` with the change that makes them stale.
