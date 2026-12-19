@@ -12,7 +12,7 @@ as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton
 
 - #2 local Taylor proxies; #3 Hermite fits; #4 sparse grids and tensor trains beyond 3-4 dimensions; #5 shared
   Clenshaw kernel with FinancialFFT; #11 test audit (public API only; scan posted there).
-- The docs site is postponed until the API settles (maintainer, 2026-12-18).
+- The docs site is live from 2026-12-19 (maintainer's choice): theory, guide, the prototype's measurements, API.
 
 ## Known problems / open questions
 
