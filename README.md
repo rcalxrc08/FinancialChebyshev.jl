@@ -1,10 +1,11 @@
 # FinancialChebyshev.jl
 
+[![](https://img.shields.io/badge/docs-dev-blue.svg)](https://rcalxrc08.github.io/FinancialChebyshev.jl/)
 [![CI](https://github.com/rcalxrc08/FinancialChebyshev.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/rcalxrc08/FinancialChebyshev.jl/actions/workflows/CI.yml)
 [![codecov](https://codecov.io/gh/rcalxrc08/FinancialChebyshev.jl/graph/badge.svg)](https://codecov.io/gh/rcalxrc08/FinancialChebyshev.jl)
 
 Chebyshev proxies of slow option pricers, for calibration. Released on rcalxrc08's LocalRegistry (0.1.2); the API can
-still change (no documentation site yet):
+still change. Documentation: https://rcalxrc08.github.io/FinancialChebyshev.jl/ (theory, guide, measurements).
 
 ```julia
 using Pkg

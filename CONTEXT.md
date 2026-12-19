@@ -8,6 +8,7 @@
 | `pricer` for `EuropeanOption` and `EuropeanOptionSmile` | `src/pricer.jl` | testsets "smile vs points", "gradients", "Float32" |
 | Why a structure or rule exists | `references/decisions.md` | |
 | What is being worked on | `state/STATUS.md` | |
+| The documentation site (theory, guide, measurements, API) | `docs/` (`docs/CONTEXT.md`) | the docs build in `DeployPage.yml` |
 
 The tests need FinancialClosedForms and FinancialFFT (the `CosMethod` inner and reference of Heston, Merton, Kou, NIG) from rcalxrc08/LocalRegistry (`Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")`). Run the suite with `julia --project -e 'using Pkg; Pkg.test()'` (about 2 minutes, most of it compilation; 119 tests).
 

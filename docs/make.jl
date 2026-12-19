@@ -1,0 +1,3 @@
+using Documenter, FinancialChebyshev, FinancialMonteCarlo
+
+makedocs(format = Documenter.HTML(prettyurls = get(ENV, "CI", nothing) == "true", canonical = "https://rcalxrc08.github.io/FinancialChebyshev.jl/", assets = ["assets/style.css", "assets/site.css", "assets/home.css", "assets/dark.js"], edit_link = "main"), repo = Remotes.GitHub("rcalxrc08", "FinancialChebyshev.jl"), sitename = "FinancialChebyshev.jl", modules = [FinancialChebyshev], checkdocs = :exports, pages = ["Home" => "index.md", "Guides" => ["Theory" => "theory.md", "Using the proxy" => "guide.md", "Accuracy and speed" => "performance.md"], "Reference" => ["API" => "api.md"]])
