@@ -1,6 +1,18 @@
 # FinancialChebyshev.jl
 
-Chebyshev proxies of slow option pricers, for calibration. Work in progress: no release yet.
+[![CI](https://github.com/rcalxrc08/FinancialChebyshev.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/rcalxrc08/FinancialChebyshev.jl/actions/workflows/CI.yml)
+[![codecov](https://codecov.io/gh/rcalxrc08/FinancialChebyshev.jl/graph/badge.svg)](https://codecov.io/gh/rcalxrc08/FinancialChebyshev.jl)
+
+Chebyshev proxies of slow option pricers, for calibration. Released on rcalxrc08's LocalRegistry (0.1.2); the API can
+still change (no documentation site yet):
+
+```julia
+using Pkg
+Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
+Pkg.add("FinancialChebyshev")
+```
+
+Julia 1.10 or later (CI on the LTS and the latest release).
 
 `ChebyshevProxyMethod` wraps any pricing method of the FinancialMonteCarlo.jl ecosystem: Monte Carlo
 (FinancialMonteCarlo.jl, VibratoMonteCarlo.jl), Fourier (FinancialFFT.jl) or closed form. Inside a box of model
