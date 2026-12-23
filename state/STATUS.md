@@ -1,12 +1,12 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-22
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-23
 
 ## Current focus
 
-0.2.0 (breaking): the proxy is a FinancialMonteCarlo plan, `init` and `solve` instead of `fit` and `pricer` (D-010); one fit
-serves every market (D-011); Mooncake and Enzyme (D-012). It needs FinancialMonteCarlo 0.12.2, so CI is red until that is
-registered.
+0.2.0 (2026-12-23, LocalRegistry, breaking), PR #16: the proxy is a FinancialMonteCarlo plan, `init` and `solve` instead of
+`fit` and `pricer` (D-010); one fit serves every market (D-011); Mooncake and Enzyme (D-012). It needs FinancialMonteCarlo
+0.12.2, and `calibrate` takes a `ChebyshevProxyMethod` from FinancialCalibrator 0.7.
 
 Released 0.1.0 (2026-12-17), 0.1.1 (2026-12-18, #7: tuple elements `(:η, i)` and the shift `α` of a `ShiftedProcess`
 as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton, Kou, NIG and Bachelier) and 0.1.2
