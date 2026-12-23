@@ -1,8 +1,12 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-19
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-22
 
 ## Current focus
+
+0.2.0 (breaking): the proxy is a FinancialMonteCarlo plan, `init` and `solve` instead of `fit` and `pricer` (D-010); one fit
+serves every market (D-011); Mooncake and Enzyme (D-012). It needs FinancialMonteCarlo 0.12.2, so CI is red until that is
+registered.
 
 Released 0.1.0 (2026-12-17), 0.1.1 (2026-12-18, #7: tuple elements `(:η, i)` and the shift `α` of a `ShiftedProcess`
 as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton, Kou, NIG and Bachelier) and 0.1.2
@@ -18,6 +22,7 @@ as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton
 
 - The default `tol` (median Monte Carlo standard error) stops early for a 1e5-path plain Monte Carlo (degree 8, ~60 bp
   of vol against the inner pricer on the vega ≥ 1 points); a smaller `tol` reaches the plateau. See D-002.
-- No Mooncake/Enzyme rules; no CUDA. Copulas (matrix parameters) are not supported (#7 scope).
+- No CUDA. Copulas (matrix parameters) are not supported (#7 scope).
 - A whole tuple parameter (`:η`) is refused: each element is named, `(:η, 1), (:η, 2)`.
+- The timings of D-009 and of the documentation are those of 0.1.
 - The surface pricer goes through FinancialMonteCarlo's generic loop over the smiles.

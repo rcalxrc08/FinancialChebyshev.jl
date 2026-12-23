@@ -116,9 +116,12 @@ tends to the kinked payoff) limits ``\rho`` in the ``\sigma`` direction: a box w
 needs a higher degree. The prototype measured this (Accuracy and speed): the coefficients decay geometrically in both
 directions, those in ``k`` 20 to 40 times larger than those in ``\sigma`` at the same degree.
 
-The box uses the log-moneyness, not the strike: the price is then close to a function of ``k`` alone after scaling by
-the forward, so the box of one maturity fits every forward, and the smile near the money, where it varies most, sits in
-the middle of the interval.
+The box uses the log-moneyness, not the strike, and the smile near the money, where it varies most, sits in the middle of
+the interval. The formula above also shows that the market enters only through the factor ``e^{-rT} F = S_0 e^{-dT}``. The
+same holds for every model whose log-return does not depend on the spot (the Lévy processes, Heston, the lognormal
+mixtures and their shifted versions): ``C = S_0 e^{-dT}\, c(\theta, k)``. One interpolant of a maturity therefore serves
+every spot, dividend and rate, by a ratio of these factors, and the derivatives with respect to them are exact
+derivatives of the interpolant. Bachelier's model, whose increments do not scale with the spot, is the exception.
 
 ## Monte Carlo inner pricers
 
@@ -127,7 +130,7 @@ A Monte Carlo price is not a smooth function of the parameters unless the random
 - **New random numbers at every node.** The price is the true price plus an independent error of standard deviation
   ``s`` at each node: white noise along the parameters. Its Chebyshev coefficients do not decay below about ``s``, and
   the interpolant oscillates between the nodes. In the prototype this proxy was 2 to 3 times *worse* than a single
-  Monte Carlo price. `fit` refuses such a configuration (`reseed = false`).
+  Monte Carlo price. `ChebyshevProxyMethod` refuses such a configuration (`reseed = false`).
 - **The same random numbers at every node** (common random numbers, `reseed = true`). The price is then a smooth
   function of the parameters for every fixed set of paths, except where a path crosses a strike: each crossing adds a
   kink of size about ``1/N`` for ``N`` paths. The coefficients decay geometrically down to a floor of the order of
@@ -185,7 +188,7 @@ halving ``c'_0`` (`chebder`). By the same contour argument, the derivatives of t
 accurate, a little less than prices.
 
 In a calibration the proxy is differentiated in the model parameters by automatic differentiation: ForwardDiff
-propagates dual numbers through the Clenshaw recurrence, Zygote uses the reverse rule of the smile kernel
+propagates dual numbers through the Clenshaw recurrence, Zygote uses the reverse rules of an evaluation
 (`ChainRulesCore.rrule`, built from the derivative coefficients).
 
 ## Measuring the error in implied volatility

@@ -11,6 +11,7 @@ added after the report, 2026-12-17), #5.
   log-moneyness `log(K / F)`, a full tensor grid through FastChebInterp.
 - **Consequences:** the parameters that are not fitted, the underlying and the zero rate are fixed by the fit and
   checked at pricing (`ArgumentError`). `fit` becomes `init` when rcalxrc08/FinancialMonteCarlo.jl#94 lands.
+- **Superseded** by D-010 (0.2.0).
 
 ## D-002 Adaptive degree per dimension, with a plateau rule (#1, choice 1)
 
@@ -83,3 +84,40 @@ added after the report, 2026-12-17), #5.
 - **Timing** (12-strike smile, BenchmarkTools median, fresh processes, Julia 1.12.7): BS (σ) 2.05 μs and VG (σ, θ)
   1.2-1.3 μs, unchanged from main; shifted mixture over ((:η, 2), :α) at tol 1e-8 (17×17×33 coefficients) 14-15 μs,
   against 1.25 μs for `AnalyticMethod` itself (a closed form is faster than its proxy, as the README says).
+
+## D-010 The proxy is a FinancialMonteCarlo plan: `init` and `solve` replace `fit` (2026-12-22, 0.2.0)
+
+- **Decision** (owner's choices on rcalxrc08/FinancialMonteCarlo.jl#94): `plan = init(ChebyshevProxyMethod(inner, box; params),
+  model, und, zero_rate; T)`, then `solve(with_model(plan, model), payoff)`. Supersedes D-001: `fit` and
+  `FittedChebyshevProxy` are removed, no deprecated names. `params` moves to the method (default: every dimension of the
+  box, in its order) so that `init` has the arguments of every other method. The maturities of `T` are fitted by `init`,
+  another one at its first payoff, under a lock.
+- **Why:** a caller that knows only the plans (FinancialCalibrator 0.7) uses the proxy with no code of its own:
+  `calibrate(model, und, ChebyshevProxyMethod(...), mkt)`. Its `widen!` before the optimizer fits every maturity.
+- **Consequences:** `pricer` with a `ChebyshevProxyMethod` throws (its fit would serve one call). The nodes of the fit are
+  priced on one plan of the inner method, so a Fourier inner method builds its grids once; where the inner method takes
+  its size from a tolerance (`CosMethod(1e-6)`) the nodes share the grid of the most demanding one, a difference below that
+  tolerance. Every other proxy is bit-identical to 0.1.2.
+
+## D-011 One fit serves every market where the prices scale with the forward (2026-12-22, 0.2.0)
+
+- **Decision:** `with_market` keeps the interpolants for the models of `scales_with_forward` (Black-Scholes, Heston,
+  Merton, Kou, Variance Gamma, NIG, `LogNormalMixture`, and a `ShiftedProcess` of them): the price is the interpolant at
+  log(K / F) of the new market times the ratio of S0 exp(-∫d). In the market of the fit the ratio is one, bit for bit.
+  Any other model (Bachelier) keeps the `ArgumentError`. A new model is `false` until it is listed.
+- **Why:** the interpolant is already a function of log(K / F); the scaling gives the exact derivatives of the
+  proxy with respect to the spot and the curves (`calibrated_parameters` with the market, FinancialCalibrator#75).
+- **With a Monte Carlo inner method** the price in another market is the one of the paths of the fit, scaled.
+
+## D-012 Mooncake and Enzyme differentiate the kernel (2026-12-22, 0.2.0)
+
+- **Decision:** the fit of a maturity and the validations are constants for the two back-ends (extensions on `EnzymeCore`
+  and `Mooncake`, the twins of the `@non_differentiable` marks), `ChebyshevSlice` is an `AbstractPlanStructure` (no
+  tangent). The kernel is differentiated as it is. `contract` works on linear indices: with `reshape`, Enzyme asked for
+  runtime activity in both modes.
+- **Zygote** has a rule for a whole evaluation, `proxy_price` and `proxy_prices` in `src/pricer.jl` (parameters, strikes,
+  spot, ∫r and ∫d), on top of the one of the smile kernel (D-005): traced step by step, the scaling of D-011 and the change
+  of coordinates made a gradient up to twice as slow as in 0.1.2.
+- **`ChebyshevFits` is immutable**, its vector of slices behind an atomic field of `FittedSlices`: Mooncake cannot read the
+  inner plan from a mutable struct without a tangent. Pricing reads the vector without the lock, which with a `Dict` cost as
+  much as an option.

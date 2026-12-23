@@ -14,33 +14,46 @@ unit_logmoneyness(K, forward, lo, hi) = to_unit(log(K / forward), lo, hi)
 
 `Σ_j c[j + 1] T_j(x)`, the Chebyshev series with coefficients `c` at `x ∈ [-1, 1]`, by the Clenshaw recurrence.
 """
-@muladd function clenshaw(c::AbstractVector, x)
+clenshaw(c::AbstractVector, x) = clenshaw(c, 0, length(c), x)
+# The same for the n coefficients of the array c after the linear index `offset`, a column of a tensor without a view.
+@muladd function clenshaw(c::AbstractArray, offset::Int, n::Int, x)
+    checkbounds(c, (offset+1):(offset+n))
     b1 = zero(x * first(c))
     b2 = b1
-    # j runs over the indices of c (first(c) above has checked that it is not empty)
-    @inbounds for j = lastindex(c):-1:(firstindex(c)+1)
-        b1, b2 = 2 * x * b1 - b2 + c[j], b1
+    # offset + 1, ..., offset + n are indices of c (checkbounds above)
+    @inbounds for j = n:-1:2
+        b1, b2 = 2 * x * b1 - b2 + c[offset+j], b1
     end
-    return @inbounds x * b1 - b2 + c[firstindex(c)]
+    return @inbounds x * b1 - b2 + c[offset+1]
 end
 
 # The series of the call or of the put
 clenshaw_pick(vcall::AbstractVector, vput::AbstractVector, x, isCall::Bool) = clenshaw(isCall ? vcall : vput, x)
+# The same at every strike, a loop on the contracted coefficients. Zygote has the reverse rule below.
+function clenshaw_smile(vcall::AbstractVector, vput::AbstractVector, xk::AbstractVector, isCall::AbstractVector{Bool})
+    y = Vector{typeof(zero(eltype(vcall)) * zero(eltype(xk)))}(undef, length(xk))
+    # xk and isCall have the same length (check_lengths in the callers); eachindex checks their axes agree with y's
+    @inbounds for i in eachindex(y, xk, isCall)
+        y[i] = clenshaw_pick(vcall, vput, xk[i], isCall[i])
+    end
+    return y
+end
 
 # Contract the leading dimensions of A, one per element of xs: a 1-D Clenshaw along the first dimension for every
-# combination of the others, repeated. The result has the dimensions of A that are left (a vector for the smile).
-# Reached by ForwardDiff and by the reverse rule below, never traced by Zygote: it may write into its result.
-contract(A::AbstractArray, ::Tuple{}) = A
-function contract(A::AbstractArray, xs::Tuple)
-    sz = size(A)
-    M = reshape(A, first(sz), :)
+# combination of the others, repeated. The result has the dimension of A that is left (a vector for the smile).
+# On linear indices and vectors, no reshape: with one, Enzyme (forward and reverse) asks for runtime activity.
+# Reached by ForwardDiff, Mooncake, Enzyme and by the reverse rule below, never traced by Zygote: it may write into its
+# result.
+contract(A::AbstractArray, xs::Tuple) = contract(A, size(A), xs)
+contract(A::AbstractArray, ::Dims, ::Tuple{}) = A
+function contract(A::AbstractArray, sz::Dims, xs::Tuple)
+    n = first(sz)
     x = first(xs)
-    v = Vector{typeof(zero(x * first(M)))}(undef, size(M, 2))
-    # j runs over the columns of M, the length of v
-    @inbounds for j in axes(M, 2)
-        v[j] = clenshaw(view(M, :, j), x)
+    v = Vector{typeof(zero(x * first(A)))}(undef, length(A) ÷ n)
+    @inbounds for j in eachindex(v)
+        v[j] = clenshaw(A, (j - 1) * n, n, x)
     end
-    return contract(reshape(v, Base.tail(sz)), Base.tail(xs))
+    return contract(v, Base.tail(sz), Base.tail(xs))
 end
 
 """
@@ -71,13 +84,13 @@ chebder_dim(coefs::AbstractArray, dim::Integer) = mapslices(chebder, coefs; dims
 
 The interpolant of `slice` at the parameters `xθ` (a tuple, unit coordinates) for every log-moneyness of `xk` (unit
 coordinates), the call or the put one according to `isCall`: the parameter dimensions are contracted once, then one
-1-D Clenshaw per strike, in one broadcast.
+1-D Clenshaw per strike.
 """
 function smile_values(slice::ChebyshevSlice, xθ::Tuple, xk::AbstractVector, isCall::AbstractVector{Bool})
     check_lengths(xk, isCall)
     vcall = contract(slice.call.coefs, xθ)
     vput = contract(slice.put.coefs, xθ)
-    return clenshaw_pick.(Ref(vcall), Ref(vput), xk, isCall)
+    return clenshaw_smile(vcall, vput, xk, isCall)
 end
 
 # Reverse rule: ∂/∂xθ_i from the same contraction of the derivative coefficients along dimension i, ∂/∂xk from the
@@ -86,13 +99,13 @@ function ChainRulesCore.rrule(::typeof(smile_values), slice::ChebyshevSlice, xθ
     check_lengths(xk, isCall)
     vcall = contract(slice.call.coefs, xθ)
     vput = contract(slice.put.coefs, xθ)
-    y = clenshaw_pick.(Ref(vcall), Ref(vput), xk, isCall)
+    y = clenshaw_smile(vcall, vput, xk, isCall)
     project_xk = ProjectTo(xk)
     function smile_values_pullback(Δ)
         Δy = unthunk(Δ)
         check_lengths(xk, Δy)
         dθ = map((dc, dp) -> smile_dot(contract(dc, xθ), contract(dp, xθ), xk, isCall, Δy), slice.dcall, slice.dput)
-        dxk = Δy .* clenshaw_pick.(Ref(chebder(vcall)), Ref(chebder(vput)), xk, isCall)
+        dxk = Δy .* clenshaw_smile(chebder(vcall), chebder(vput), xk, isCall)
         return NoTangent(), NoTangent(), Tangent{typeof(xθ)}(dθ...), project_xk(dxk), NoTangent()
     end
     return y, smile_values_pullback
