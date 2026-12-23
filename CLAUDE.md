@@ -1,9 +1,8 @@
 # CLAUDE.md
 
 FinancialChebyshev.jl replaces a slow option pricer of the FinancialMonteCarlo ecosystem, inside a box of model
-parameters and log-moneyness, by a tensor Chebyshev interpolant fitted once (`fit`) and evaluated with the Clenshaw
-recurrence. The fitted proxy is a FinancialMonteCarlo pricing method: `pricer(model, underlying, zero_rate, proxy,
-payoff)`. Design: rcalxrc08/FinancialCalibrator.jl#71 and its prototype report, issues #1-#5 of this repository; why
+parameters and log-moneyness, by a tensor Chebyshev interpolant fitted once (`init`) and evaluated with the Clenshaw
+recurrence. The fitted proxy is a FinancialMonteCarlo plan: `solve(with_model(plan, model), payoff)`. Design: rcalxrc08/FinancialCalibrator.jl#71 and its prototype report, issues #1-#5 of this repository; why
 things are the way they are: `references/decisions.md`.
 
 This workspace follows the Interpretable Context Methodology (layered context): load only what the task needs.
@@ -18,7 +17,7 @@ This workspace follows the Interpretable Context Methodology (layered context): 
 Startup: read `state/STATUS.md`, then route the task through `CONTEXT.md`.
 
 Map: `src/FinancialChebyshev.jl` includes `method.jl` (types, validations) → `clenshaw.jl` (smile kernel and its rule)
-→ `fit.jl` (adaptive fit, validation) → `pricer.jl`; `test/runtests.jl` the suite; `.github/workflows/CI.yml` (Julia
+→ `fit.jl` (`init`, adaptive fit, validation) → `pricer.jl` (`plan_price`, behind `solve`); `ext/` the constants of Enzyme and Mooncake; `test/runtests.jl` the suite; `.github/workflows/CI.yml` (Julia
 1.10, 1.11, 1.12).
 
 Rules for every change:
@@ -32,6 +31,7 @@ Rules for every change:
 - `@inbounds` in the hot loops, where the indices are provably in range, after an explicit size check.
 - Black-Scholes through FinancialToolbox (`blsprice`, `blsimpv`, `blsvega`), never hand-written formulas; `@muladd`
   for every `a * b + c`; no Unicode in new function names.
-- No package that differentiates is a hard dependency (ForwardDiff, Zygote are test dependencies only).
+- No package that differentiates is a hard dependency (ForwardDiff, Zygote are test dependencies only;
+  EnzymeCore and Mooncake weak ones, for `ext/`).
 - Format with `.JuliaFormatter.toml` (JuliaFormatter 1); update `CONTEXT.md`, `references/decisions.md` and
   `state/STATUS.md` with the change that makes them stale.

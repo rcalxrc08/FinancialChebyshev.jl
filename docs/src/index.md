@@ -16,8 +16,8 @@ of a few microseconds.</p>
 <a class="fc-btn" href="https://github.com/rcalxrc08/FinancialChebyshev.jl">View on GitHub</a>
 </nav>
 <pre class="fc-hero-code"><code><span class="k">method</span> = ChebyshevProxyMethod(mc, (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)))
-<span class="k">proxy</span> = fit(method, model, und, rate; params = (:σ,), T = 1.0)  <span class="c"># offline</span>
-pricer(model, und, rate, proxy, smile)                      <span class="c"># online, μs</span></code></pre>
+<span class="k">plan</span> = init(method, model, und, rate; T = 1.0)  <span class="c"># offline</span>
+solve(with_model(plan, model), smile)          <span class="c"># online, μs</span></code></pre>
 </div>
 </div>
 ```
@@ -36,7 +36,8 @@ and Mair (Finance and Stochastics, 2018):
   doubled until the trailing coefficients fall below a tolerance or stop decaying (the noise floor of a Monte Carlo
   pricer).
 - **Price fast:** a smile is one contraction of the parameter dimensions and one Clenshaw recurrence per strike.
-- **Differentiate:** ForwardDiff and Zygote, for the gradients of a calibration loss.
+- **Another market, the same fit:** the prices scale with the forward, for every model but Bachelier.
+- **Differentiate:** ForwardDiff, Zygote, Mooncake and Enzyme, for the gradients of a calibration loss.
 - **Know the error:** the fit reports the degrees, why each stopped, and the price and implied volatility errors
   measured between the nodes.
 
@@ -50,7 +51,7 @@ Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
 Pkg.add("FinancialChebyshev")
 ```
 
-Julia 1.10 or later. The API can still change: `fit` becomes `init` with FinancialMonteCarlo's pricing-plan interface.
+Julia 1.10 or later. The API can still change.
 
 ## Where to go next
 

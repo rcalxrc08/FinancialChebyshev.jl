@@ -52,7 +52,7 @@ itself, which the proxy reproduces. The interpolation error, against the same-se
 
 With new random numbers at every node the ``\sigma`` coefficients stop decaying at about ``10^{-2}`` from degree 8: the
 price is white noise along ``\sigma``. The proxy is then 2 to 3 times worse than a single Monte Carlo price (price
-errors 0.2–0.3 against 0.106), which is why `fit` refuses such a configuration.
+errors 0.2–0.3 against 0.106), which is why `ChebyshevProxyMethod` refuses such a configuration.
 
 | coefficient at degree | 0 | 8 | 16 | 24 | 32 |
 |:--|--:|--:|--:|--:|--:|
