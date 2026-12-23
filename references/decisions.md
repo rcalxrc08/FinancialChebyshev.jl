@@ -122,3 +122,14 @@ added after the report, 2026-12-17), #5.
 - **`ChebyshevFits` is immutable**, its vector of slices behind an atomic field of `FittedSlices`: Mooncake cannot read the
   inner plan from a mutable struct without a tangent. Pricing reads the vector without the lock, which with a `Dict` cost as
   much as an option.
+
+## D-013 (2026-12-24) The benchmarks run with AirspeedVelocity.jl
+
+- **Decision:** `benchmark/benchmarks.jl` defines `SUITE`, and AirspeedVelocity.jl's GitHub action compares it with the default branch on every
+  pull request, in one comment. The same layout and the same workflow file in every package of the author. The scripts whose numbers are in the
+  docs or in the references stay in `benchmark/`, run by hand.
+- **Why:** the packages had five runners of their own, and this one had no benchmark at all. An established library replaces them (the author's choice, 2026-12-24).
+- **Consequences:** each version is measured once, in one process, on a shared runner, so a ratio beyond 20% is measured again in
+  alternating processes before it is believed (rcalxrc08/FinancialFFT.jl#162). No timings on the pushes to the default branch.
+- **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
+- **Status:** active

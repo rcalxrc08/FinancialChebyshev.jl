@@ -1,8 +1,11 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-23
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-24
 
 ## Current focus
+
+Benchmarks on AirspeedVelocity.jl (2026-12-24, D-013): the first suite of the package, compared with main in a comment on every pull request, the same
+workflow in every package of the author.
 
 0.2.0 (2026-12-23, LocalRegistry, breaking), PR #16: the proxy is a FinancialMonteCarlo plan, `init` and `solve` instead of
 `fit` and `pricer` (D-010); one fit serves every market (D-011); Mooncake and Enzyme (D-012). It needs FinancialMonteCarlo
