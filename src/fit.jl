@@ -94,7 +94,7 @@ function FinancialMonteCarlo.widen!(model, und, zero_rate, method::ChebyshevProx
     check_pricing_inputs(method, structure.inner, model, und, zero_rate)
     slice = fitted_slice(structure, method, maturity(payoff))
     forward, _ = market_scale(slice, market_at(slice, und, zero_rate))
-    check_box(proxy_dimensions(method), slice, proxy_parameters(method, model), payoff.K, forward)
+    check_box(proxy_dimensions(method), slice, proxy_parameters(method, model), unit_logmoneyness.(payoff.K, forward, slice.call.lb[end], slice.call.ub[end]))
     return false
 end
 

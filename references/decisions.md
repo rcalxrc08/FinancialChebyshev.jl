@@ -117,7 +117,8 @@ added after the report, 2026-12-17), #5.
   runtime activity in both modes.
 - **Zygote** has a rule for a whole evaluation, `proxy_price` and `proxy_prices` in `src/pricer.jl` (parameters, strikes,
   spot, ∫r and ∫d), on top of the one of the smile kernel (D-005): traced step by step, the scaling of D-011 and the change
-  of coordinates made a gradient up to twice as slow as in 0.1.2.
+  of coordinates made a gradient up to twice as slow as in 0.1.2. Reading the parameters by name (`read_parameters`) and a flat
+  market (`market_at`) have rules too: 5 of the 11 μs of the gradient of an option.
 - **`ChebyshevFits` is immutable**, its vector of slices behind an atomic field of `FittedSlices`: Mooncake cannot read the
   inner plan from a mutable struct without a tangent. Pricing reads the vector without the lock, which with a `Dict` cost as
   much as an option.

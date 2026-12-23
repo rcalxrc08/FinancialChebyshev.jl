@@ -233,15 +233,14 @@ function check_fixed_parameter(params::Tuple, name::Symbol, given, fitted)
 end
 
 # The box check of FinancialCalibrator.jl#71 §6: FastChebInterp throws ArgumentError outside its domain, the design
-# asks for a DomainError, raised here before any evaluation. K: a strike or several. Without allocation. The log-moneyness is
-# checked in unit coordinates, in [-1, 1], the ones of the evaluation.
-function check_box(params::Tuple, slice::ChebyshevSlice, θ::Tuple, K, forward)
+# asks for a DomainError, raised here before any evaluation. xk: the log-moneyness of an option or of the strikes of a
+# smile, in the unit coordinates of the evaluation, in [-1, 1]: the caller has them, so no logarithm is taken twice.
+function check_box(params::Tuple, slice::ChebyshevSlice, θ::Tuple, xk)
     lb, ub = slice.call.lb, slice.call.ub
     for i in eachindex(θ)
         lb[i] <= θ[i] <= ub[i] || throw(DomainError(θ[i], "the parameter $(params[i]) is outside the box [$(lb[i]), $(ub[i])] of the proxy"))
     end
-    for strike in K
-        x = unit_logmoneyness(strike, forward, lb[end], ub[end])
+    for x in xk
         -1 <= x <= 1 || throw(DomainError(from_unit(x, lb[end], ub[end]), "the log-moneyness log(K / F) is outside the box [$(lb[end]), $(ub[end])] of the proxy"))
     end
     return nothing
@@ -263,6 +262,6 @@ ChainRulesCore.@non_differentiable check_dimensions(::Any, ::Any)
 ChainRulesCore.@non_differentiable check_model_parameters(::Any, ::Any)
 ChainRulesCore.@non_differentiable check_maturities(::Any)
 ChainRulesCore.@non_differentiable check_pricing_inputs(::Any, ::Any, ::Any, ::Any, ::Any)
-ChainRulesCore.@non_differentiable check_box(::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable check_box(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable check_float_type(::Any)
 ChainRulesCore.@non_differentiable check_lengths(::Any, ::Any)

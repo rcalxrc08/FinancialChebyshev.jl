@@ -29,12 +29,13 @@ end
 
 # The series of the call or of the put
 clenshaw_pick(vcall::AbstractVector, vput::AbstractVector, x, isCall::Bool) = clenshaw(isCall ? vcall : vput, x)
-# The same at every strike, a loop on the contracted coefficients. Zygote has the reverse rule below.
-function clenshaw_smile(vcall::AbstractVector, vput::AbstractVector, xk::AbstractVector, isCall::AbstractVector{Bool})
-    y = Vector{typeof(zero(eltype(vcall)) * zero(eltype(xk)))}(undef, length(xk))
+# The same at every strike, times `scale`, a loop on the contracted coefficients. Zygote has the reverse rule below. The scale
+# is applied here: in a broadcast on the result it costs a ForwardDiff gradient 10% more.
+function clenshaw_smile(vcall::AbstractVector, vput::AbstractVector, xk::AbstractVector, isCall::AbstractVector{Bool}, scale = true)
+    y = Vector{typeof(scale * (zero(eltype(vcall)) * zero(eltype(xk))))}(undef, length(xk))
     # xk and isCall have the same length (check_lengths in the callers); eachindex checks their axes agree with y's
     @inbounds for i in eachindex(y, xk, isCall)
-        y[i] = clenshaw_pick(vcall, vput, xk[i], isCall[i])
+        y[i] = scale * clenshaw_pick(vcall, vput, xk[i], isCall[i])
     end
     return y
 end
@@ -80,17 +81,17 @@ end
 chebder_dim(coefs::AbstractArray, dim::Integer) = mapslices(chebder, coefs; dims = dim)
 
 """
-    smile_values(slice, xθ, xk, isCall)
+    smile_values(slice, xθ, xk, isCall, scale = true)
 
-The interpolant of `slice` at the parameters `xθ` (a tuple, unit coordinates) for every log-moneyness of `xk` (unit
+`scale` times the interpolant of `slice` at the parameters `xθ` (a tuple, unit coordinates) for every log-moneyness of `xk` (unit
 coordinates), the call or the put one according to `isCall`: the parameter dimensions are contracted once, then one
 1-D Clenshaw per strike.
 """
-function smile_values(slice::ChebyshevSlice, xθ::Tuple, xk::AbstractVector, isCall::AbstractVector{Bool})
+function smile_values(slice::ChebyshevSlice, xθ::Tuple, xk::AbstractVector, isCall::AbstractVector{Bool}, scale = true)
     check_lengths(xk, isCall)
     vcall = contract(slice.call.coefs, xθ)
     vput = contract(slice.put.coefs, xθ)
-    return clenshaw_smile(vcall, vput, xk, isCall)
+    return clenshaw_smile(vcall, vput, xk, isCall, scale)
 end
 
 # Reverse rule: ∂/∂xθ_i from the same contraction of the derivative coefficients along dimension i, ∂/∂xk from the

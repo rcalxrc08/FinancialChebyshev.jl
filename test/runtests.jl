@@ -224,6 +224,14 @@ end
         # the element of η that is not a dimension must stay at its fitted value; the other is checked against the box
         @test_throws ArgumentError price(proxy, LogNormalMixture((0.16, 0.3), (0.6,)), smin)
         @test_throws DomainError price(proxy, LogNormalMixture((0.15, 0.45), (0.6,)), smin)
+        # the reverse rule that reads the dimensions, tuple elements too, and that of a flat market; curves are traced
+        flat(x) = Underlying(x[3], x[4]), ZeroRate(x[5])
+        curves(x) = Underlying(x[3], FinancialMonteCarlo.Curve([x[4], 0.02], [0.5, 2.0])), ZeroRate(FinancialMonteCarlo.Curve([x[5], 0.03], [0.5, 2.0]))
+        for market in (flat, curves), payoff in (smin, EuropeanOption(T, 95.0, false))
+            f(x) = sum(solve(with_market(with_model(proxy, LogNormalMixture((0.15, x[1]), (x[2],))), market(x)...), payoff))
+            x = [0.27, 0.55, 104.0, 0.015, 0.03]
+            @test Zygote.gradient(f, x)[1] ≈ ForwardDiff.gradient(f, x) rtol = 1e-12
+        end
         @test price(proxy, LogNormalMixture((0.15, 0.3), (0.6,)), smin) isa Vector{Float64}
         # the shift of a displaced diffusion, with its volatility
         shifted = ShiftedProcess(BlackScholesProcess(0.2), 0.1)
