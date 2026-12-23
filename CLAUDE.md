@@ -17,8 +17,8 @@ This workspace follows the Interpretable Context Methodology (layered context): 
 Startup: read `state/STATUS.md`, then route the task through `CONTEXT.md`.
 
 Map: `src/FinancialChebyshev.jl` includes `method.jl` (types, validations) → `clenshaw.jl` (smile kernel and its rule)
-→ `fit.jl` (`init`, adaptive fit, validation) → `pricer.jl` (`plan_price`, behind `solve`); `ext/` the constants of Enzyme and Mooncake; `test/runtests.jl` the suite; `.github/workflows/CI.yml` (Julia
-1.10, 1.11, 1.12).
+→ `fit.jl` (`init`, adaptive fit, validation) → `pricer.jl` (`plan_price`, behind `solve`); `ext/` the constants of Enzyme and Mooncake; `test/runtests.jl` the suite; `benchmark/` the benchmarks compared on every pull request (`benchmark/CONTEXT.md`);
+`.github/workflows/CI.yml` (Julia lts and 1).
 
 Rules for every change:
 

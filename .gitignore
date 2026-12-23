@@ -5,7 +5,4 @@ Manifest-v*.toml
 *.jl.mem
 docs/build/
 .vscode/
-benchmark/results.json
-benchmark/results.md
-benchmark/tune.json
 docs/src/assets/figures/

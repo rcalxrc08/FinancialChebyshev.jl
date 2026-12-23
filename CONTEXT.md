@@ -7,6 +7,7 @@
 | `init`, the fit of a maturity (`fitted_slice`), the adaptive degrees, the node cache, the default `tol`, the validation errors of the report | `src/fit.jl` | testsets "init", "closed form inner", "seeded Monte Carlo", "BS by Monte Carlo", "other models" |
 | `plan_price` (behind `solve`) for `EuropeanOption` and `EuropeanOptionSmile`, the scaling to another market, the `rrule`s of an evaluation | `src/pricer.jl` | testsets "another market", "smile vs points", "gradients", "Float32" |
 | Enzyme and Mooncake: the fit and the validations as constants | `ext/FinancialChebyshevEnzymeCoreExt.jl`, `ext/FinancialChebyshevMooncakeExt.jl` | testset "Mooncake and Enzyme" |
+| Timings, the suite compared on every pull request | `benchmark/` (`benchmark/CONTEXT.md`) | the comment of the pull request |
 | Why a structure or rule exists | `references/decisions.md` | |
 | What is being worked on | `state/STATUS.md` | |
 | The documentation site (theory, guide, measurements, API) | `docs/` (`docs/CONTEXT.md`) | the docs build in `DeployPage.yml` |
