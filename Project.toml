@@ -1,6 +1,6 @@
 name = "FinancialChebyshev"
 uuid = "40cc175d-1e44-40b7-a849-35dd676cc603"
-version = "0.2.0"
+version = "0.2.1"
 authors = ["Nicola Scaramuzzino <nicola.scaramuzzino@yandex.com>"]
 
 [deps]

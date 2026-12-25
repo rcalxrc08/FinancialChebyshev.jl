@@ -1,10 +1,10 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-24
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-25
 
 ## Current focus
 
-FinancialMonteCarlo.jl#145 (unreleased): `scales_with_forward` comes from FinancialMonteCarlo 0.12.4, the list of models here is gone.
+0.2.1 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #19): `scales_with_forward` comes from FinancialMonteCarlo 0.12.4, the list of models here is gone.
 
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-013): the first suite of the package, compared with main in a comment on every pull request, the same
 workflow in every package of the author.
