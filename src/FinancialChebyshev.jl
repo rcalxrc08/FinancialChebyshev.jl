@@ -9,7 +9,7 @@ ecosystem and replaces it, inside a box of model parameters and log-moneyness, b
 module FinancialChebyshev
 
 using FinancialMonteCarlo
-using FinancialMonteCarlo: AbstractMethod, AbstractPlanStructure, BaseProcess, AbstractUnderlying, AbstractZeroRateCurve, AbstractPayoff, AbstractSmile, MonteCarloConfiguration, EuropeanOptionSmile, PricingPlan, SerialMode, integral, dividend, maturity, plan_structure, plan_values, price_type
+using FinancialMonteCarlo: AbstractMethod, AbstractPlanStructure, BaseProcess, AbstractUnderlying, AbstractZeroRateCurve, AbstractPayoff, AbstractSmile, MonteCarloConfiguration, EuropeanOptionSmile, PricingPlan, SerialMode, integral, dividend, maturity, plan_structure, plan_values, price_type, scales_with_forward
 using FinancialToolbox: blsimpv, blsvega
 using FastChebInterp: ChebPoly, chebpoints, chebinterp, chebgradient
 using ChainRulesCore

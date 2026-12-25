@@ -104,7 +104,8 @@ added after the report, 2026-12-17), #5.
 - **Decision:** `with_market` keeps the interpolants for the models of `scales_with_forward` (Black-Scholes, Heston,
   Merton, Kou, Variance Gamma, NIG, `LogNormalMixture`, and a `ShiftedProcess` of them): the price is the interpolant at
   log(K / F) of the new market times the ratio of S0 exp(-∫d). In the market of the fit the ratio is one, bit for bit.
-  Any other model (Bachelier) keeps the `ArgumentError`. A new model is `false` until it is listed.
+  Any other model (Bachelier) keeps the `ArgumentError`. `scales_with_forward` is a function of FinancialMonteCarlo since its
+  0.12.4 (its #145), where a new model answers for itself: `true` for a `LevyProcess`, `false` by default.
 - **Why:** the interpolant is already a function of log(K / F); the scaling gives the exact derivatives of the
   proxy with respect to the spot and the curves (`calibrated_parameters` with the market, FinancialCalibrator#75).
 - **With a Monte Carlo inner method** the price in another market is the one of the paths of the fit, scaled.
