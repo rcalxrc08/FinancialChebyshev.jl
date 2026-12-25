@@ -2,7 +2,7 @@
 
 | Task | File | Check after a change |
 |:--|:--|:--|
-| Settings of the method, what the plan keeps (`ChebyshevFits`), which models scale with the forward (`scales_with_forward`), the validations (`DomainError`, `ArgumentError`, the Monte Carlo refusal); the parameter keys (`:σ`, `(:η, i)`) read and written through `get_parameters` / `set_parameters!` | `src/method.jl` | testsets "settings", "refusal", "DomainError", "tuple elements and the shift" |
+| Settings of the method, what the plan keeps (`ChebyshevFits`), the models whose prices do not scale with the forward (`scales_with_forward`, of FinancialMonteCarlo), the validations (`DomainError`, `ArgumentError`, the Monte Carlo refusal); the parameter keys (`:σ`, `(:η, i)`) read and written through `get_parameters` / `set_parameters!` | `src/method.jl` | testsets "settings", "refusal", "DomainError", "tuple elements and the shift" |
 | The smile kernel: contraction, 1-D Clenshaw, derivative coefficients, the `rrule` | `src/clenshaw.jl` | testsets "kernel", "gradients" |
 | `init`, the fit of a maturity (`fitted_slice`), the adaptive degrees, the node cache, the default `tol`, the validation errors of the report | `src/fit.jl` | testsets "init", "closed form inner", "seeded Monte Carlo", "BS by Monte Carlo", "other models" |
 | `plan_price` (behind `solve`) for `EuropeanOption` and `EuropeanOptionSmile`, the scaling to another market, the `rrule`s of an evaluation | `src/pricer.jl` | testsets "another market", "smile vs points", "gradients", "Float32" |

@@ -135,13 +135,6 @@ parameter_bounds(box::NamedTuple, key::Tuple{Symbol, Int}) = box[key[1]][key[2]]
 # The proxy is evaluated on the CPU, on one thread.
 FinancialMonteCarlo.execution_mode(::ChebyshevProxyMethod) = SerialMode()
 
-# Whether the price of a European option of the model is S0 exp(-∫d) times a function of the parameters, of K / F and of
-# the maturity: S_T = F M_T, with a law of M_T that does not depend on the market. One fit then serves every spot and
-# curves. Not Bachelier (its volatility is in units of the price); false for a model unknown here.
-scales_with_forward(::BaseProcess) = false
-scales_with_forward(::Union{BlackScholesProcess, HestonProcess, MertonProcess, KouProcess, VarianceGammaProcess, NormalInverseGaussianProcess, LogNormalMixture}) = true
-scales_with_forward(model::ShiftedProcess) = scales_with_forward(model.model)
-
 ## Validations (not differentiated, #43 of FinancialCalibrator: named functions, no closures)
 
 # A Monte Carlo inner method must use the same random numbers at every node (FinancialCalibrator.jl#71 report, §3).
@@ -204,7 +197,8 @@ wrapped_type_match(a, b) = !(a isa DataType && a <: BaseProcess) || (b isa DataT
 @generated same_model_type(::Type{A}, ::Type{B}) where {A, B} = model_type_match(A, B)
 
 # The model must be of the type set up by init, with the parameters that are not dimensions of the proxy unchanged; the
-# market too where the prices do not scale with the forward.
+# market too where the prices do not scale with the forward (FinancialMonteCarlo's scales_with_forward): where they do, one
+# fit serves every spot and curves.
 function check_pricing_inputs(method::ChebyshevProxyMethod, plan::PricingPlan, model::BaseProcess, und::AbstractUnderlying, zero_rate::AbstractZeroRateCurve)
     same_model_type(typeof(model), typeof(plan.model)) || throw(ArgumentError("the proxy was fitted on a $(nameof(typeof(plan.model))), not on a $(nameof(typeof(model)))"))
     given = FinancialMonteCarlo.get_parameters(model)
