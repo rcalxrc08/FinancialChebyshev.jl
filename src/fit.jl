@@ -116,8 +116,8 @@ function box_bounds(box::NamedTuple, params::Tuple)
 end
 
 # The model at the parameter node θ: the parameters (or tuple elements) `keys` set to θ, the others kept (get_parameters,
-# then set_parameters! by name)
-node_model(model::BaseProcess, keys::Tuple, θ::Tuple) = FinancialMonteCarlo.set_parameters!(model, with_parameters(FinancialMonteCarlo.get_parameters(model), keys, θ))
+# then with_parameters by name)
+node_model(model::BaseProcess, keys::Tuple, θ::Tuple) = FinancialMonteCarlo.with_parameters(model, merge_parameters(FinancialMonteCarlo.get_parameters(model), keys, θ))
 
 # The calls and the puts at every strike of `smile` (call_put_smile) at the parameter node θ, on the plan of the inner
 # method: its grids and its FFTs serve every node. The sizes that it chose from a tolerance grow where the node needs

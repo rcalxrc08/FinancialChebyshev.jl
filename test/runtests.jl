@@ -3,7 +3,7 @@ using ForwardDiff, Zygote, FiniteDifferences
 using ADTypes: AutoEnzyme, AutoMooncake, AutoMooncakeForward
 import DifferentiationInterface as DI
 import Enzyme, Mooncake
-using FinancialMonteCarlo: EuropeanOptionSmile, set_parameters!
+using FinancialMonteCarlo: EuropeanOptionSmile, with_parameters
 
 # The closed form: FinancialClosedForms' AnalyticMethod, the fast inner method (it isolates the interpolation error) and
 # the Black-Scholes reference.
@@ -34,7 +34,7 @@ function check_model(inner, model, params, box, θs, reference; atol, kw...)
     plan = init(method, model, und, rf; T = T)
     rep = only(plan.structure.reports)
     for θ in θs
-        m = set_parameters!(model, θ)
+        m = with_parameters(model, θ)
         @test price(plan, m, smin) ≈ pricer(m, und, rf, reference, smin) atol = atol
     end
     return plan, rep
@@ -108,7 +108,7 @@ end
         @test solve(moved, EuropeanOption(T, 120.0, false)) ≈ closed_form(0.25, und2, rf2, EuropeanOption(T, 120.0, false)) atol = 1e-7
         @test length(plan.structure.reports) == 1
         # curves, whose integrals to T are what a European price depends on
-        curve = ZeroRate(FinancialMonteCarlo.Curve([0.0, 0.01, 0.02], T))
+        curve = ZeroRate(FinancialMonteCarlo.RateCurve([0.0, 0.01, 0.02], T))
         @test solve(with_market(plan, und, curve), smile) ≈ closed_form(0.2, und, curve, smile) atol = 1e-7
         # every model that claims the scaling, against its own inner method on the other market, the same random numbers in both
         mc = MonteCarloConfiguration(2_000, 3; seed = 4)
@@ -226,7 +226,7 @@ end
         @test_throws DomainError price(proxy, LogNormalMixture((0.15, 0.45), (0.6,)), smin)
         # the reverse rule that reads the dimensions, tuple elements too, and that of a flat market; curves are traced
         flat(x) = Underlying(x[3], x[4]), ZeroRate(x[5])
-        curves(x) = Underlying(x[3], FinancialMonteCarlo.Curve([x[4], 0.02], [0.5, 2.0])), ZeroRate(FinancialMonteCarlo.Curve([x[5], 0.03], [0.5, 2.0]))
+        curves(x) = Underlying(x[3], FinancialMonteCarlo.RateCurve([x[4], 0.02], [0.5, 2.0])), ZeroRate(FinancialMonteCarlo.RateCurve([x[5], 0.03], [0.5, 2.0]))
         for market in (flat, curves), payoff in (smin, EuropeanOption(T, 95.0, false))
             f(x) = sum(solve(with_market(with_model(proxy, LogNormalMixture((0.15, x[1]), (x[2],))), market(x)...), payoff))
             x = [0.27, 0.55, 104.0, 0.015, 0.03]
@@ -240,7 +240,7 @@ end
         # another inner model, with the same parameter names, is another model
         @test_throws ArgumentError price(sproxy, ShiftedProcess(BachelierProcess(0.2), 0.1), smin)
         @test_throws DomainError price(sproxy, ShiftedProcess(BlackScholesProcess(0.2), 0.35), smin)
-        sloss(x) = sum(abs2, price(sproxy, set_parameters!(shifted, x), smin))
+        sloss(x) = sum(abs2, price(sproxy, with_parameters(shifted, x), smin))
         for x in ([0.21, 0.13], [0.26, 0.04])
             g = fd(sloss, x)
             @test ForwardDiff.gradient(sloss, x) ≈ g rtol = 1e-6
@@ -323,8 +323,8 @@ end
     @testset "gradients: ForwardDiff and Zygote vs finite differences" begin
         model0 = BlackScholesProcess(0.2)
         target = closed_form(0.23, und, rf, smile)
-        loss_smile(x) = sum(abs2, price(proxy, set_parameters!(model0, x), smile) .- target)
-        loss_points(x) = sum(abs2, [price(proxy, set_parameters!(model0, x), EuropeanOption(T, K, c)) for (K, c) in zip(smile.K, smile.isCall)] .- target)
+        loss_smile(x) = sum(abs2, price(proxy, with_parameters(model0, x), smile) .- target)
+        loss_points(x) = sum(abs2, [price(proxy, with_parameters(model0, x), EuropeanOption(T, K, c)) for (K, c) in zip(smile.K, smile.isCall)] .- target)
         for loss in (loss_smile, loss_points), x in ([0.3], [0.17])
             g = fd(loss, x)
             @test ForwardDiff.gradient(loss, x) ≈ g rtol = 1e-6
@@ -334,7 +334,7 @@ end
         mc = MonteCarloConfiguration(5_000, 1; seed = 2)
         vgproxy = init(ChebyshevProxyMethod(mc, (σ = (0.15, 0.3), θ = (-0.2, 0.0), logmoneyness = (-0.3, 0.2)); maxdegree = 8), VarianceGammaProcess(0.2, -0.1, 0.2), und, rf; T = T)
         sm = EuropeanOptionSmile(T, F .* exp.([-0.2, -0.05, 0.1]), [true, false, true])
-        vgloss(x) = sum(abs2, price(vgproxy, set_parameters!(VarianceGammaProcess(0.2, -0.1, 0.2), [x[1], x[2], 0.2]), sm))
+        vgloss(x) = sum(abs2, price(vgproxy, with_parameters(VarianceGammaProcess(0.2, -0.1, 0.2), [x[1], x[2], 0.2]), sm))
         x = [0.21, -0.07]
         g = fd(vgloss, x)
         @test ForwardDiff.gradient(vgloss, x) ≈ g rtol = 1e-6
@@ -344,7 +344,7 @@ end
         f(xs) = sum(abs2, FinancialChebyshev.smile_values(slice, (xs[1], xs[2]), xs[3:end], [true, false, true]))
         @test Zygote.gradient(f, vcat(collect(xθ), xk))[1] ≈ fd(f, vcat(collect(xθ), xk)) rtol = 1e-7
         # the rules of an option and of a smile, in the parameters, the strikes, the spot, the rate and the dividend
-        g(y, payoff) = sum(abs2, solve(with_market(with_model(vgproxy, set_parameters!(VarianceGammaProcess(0.2, -0.1, 0.2), [y[1], y[2], 0.2])), Underlying(y[3], y[4]), ZeroRate(y[5])), payoff(y)))
+        g(y, payoff) = sum(abs2, solve(with_market(with_model(vgproxy, with_parameters(VarianceGammaProcess(0.2, -0.1, 0.2), [y[1], y[2], 0.2])), Underlying(y[3], y[4]), ZeroRate(y[5])), payoff(y)))
         y = [0.22, -0.13, 97.0, 0.02, 0.03, 95.0, 100.0, 104.0]
         for payoff in (y -> EuropeanOption(T, y[6]), y -> EuropeanOption(T, y[8], false), y -> EuropeanOptionSmile(T, y[6:8], [true, false, true]))
             @test Zygote.gradient(y -> g(y, payoff), y)[1] ≈ ForwardDiff.gradient(y -> g(y, payoff), y) rtol = 1e-10
@@ -380,9 +380,9 @@ end
         @test eltype(p32) == Float32
         @test p32 ≈ closed_form(0.25, und, rf, smile) atol = 1e-2
         @test price(proxy32, BlackScholesProcess(0.25f0), EuropeanOption(1.0f0, 100.0f0)) isa Float32
-        g32 = ForwardDiff.gradient(x -> sum(price(proxy32, set_parameters!(BlackScholesProcess(0.2f0), x), sm32)), [0.25f0])
+        g32 = ForwardDiff.gradient(x -> sum(price(proxy32, with_parameters(BlackScholesProcess(0.2f0), x), sm32)), [0.25f0])
         @test eltype(g32) == Float32
-        @test Zygote.gradient(x -> sum(price(proxy32, set_parameters!(BlackScholesProcess(0.2f0), x), sm32)), [0.25f0])[1] ≈ g32 rtol = 1e-4
+        @test Zygote.gradient(x -> sum(price(proxy32, with_parameters(BlackScholesProcess(0.2f0), x), sm32)), [0.25f0])[1] ≈ g32 rtol = 1e-4
         # a Float32 Monte Carlo inner method
         mcproxy32 = init(ChebyshevProxyMethod(MonteCarloConfiguration(10_000, 1), box32; maxdegree = 16), BlackScholesProcess(0.2f0), und32, rf32; T = 1.0f0)
         @test eltype(price(mcproxy32, BlackScholesProcess(0.25f0), sm32)) == Float32

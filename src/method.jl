@@ -126,8 +126,8 @@ parameter_value(values::NamedTuple, key::Tuple{Symbol, Int}) = getfield(values, 
 
 with_parameter(values::NamedTuple, name::Symbol, x) = merge(values, NamedTuple{(name,)}((x,)))
 with_parameter(values::NamedTuple, key::Tuple{Symbol, Int}, x) = with_parameter(values, key[1], Base.setindex(getfield(values, key[1]), x, key[2]))
-with_parameters(values::NamedTuple, ::Tuple{}, ::Tuple{}) = values
-with_parameters(values::NamedTuple, keys::Tuple, θ::Tuple) = with_parameters(with_parameter(values, first(keys), first(θ)), Base.tail(keys), Base.tail(θ))
+merge_parameters(values::NamedTuple, ::Tuple{}, ::Tuple{}) = values
+merge_parameters(values::NamedTuple, keys::Tuple, θ::Tuple) = merge_parameters(with_parameter(values, first(keys), first(θ)), Base.tail(keys), Base.tail(θ))
 
 parameter_bounds(box::NamedTuple, name::Symbol) = box[name]
 parameter_bounds(box::NamedTuple, key::Tuple{Symbol, Int}) = box[key[1]][key[2]]
