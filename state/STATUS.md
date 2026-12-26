@@ -1,10 +1,10 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-25
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-26
 
 ## Current focus
 
-FinancialMonteCarlo 0.13 (its #147, #139; branch `fmc-0.13`, after its release): `with_parameters` instead of `set_parameters!`; the helper of that name here is
+0.2.2 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #139): `with_parameters` instead of `set_parameters!`; the helper of that name here is
 now `merge_parameters`.
 
 0.2.1 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #19): `scales_with_forward` comes from FinancialMonteCarlo 0.12.4, the list of models here is gone.
