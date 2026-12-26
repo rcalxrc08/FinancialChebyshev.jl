@@ -32,7 +32,7 @@ Finance and Stochastics 22, 701–731 (2018).
 
 ```julia
 using FinancialChebyshev, FinancialMonteCarlo
-using FinancialMonteCarlo: EuropeanOptionSmile, set_parameters!
+using FinancialMonteCarlo: EuropeanOptionSmile, with_parameters
 
 und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
 model = BlackScholesProcess(0.2)
@@ -54,7 +54,7 @@ solve(with_market(plan, Underlying(104.0, 0.015), ZeroRate(0.03)), smile)   # th
 
 # Gradients in the model parameters (and in the market, through with_market), with ForwardDiff, Zygote, Mooncake or Enzyme.
 using ForwardDiff, Zygote
-loss(x) = sum(abs2, solve(with_model(plan, set_parameters!(model, x)), smile) .- [1.5, 3.9, 8.6, 4.7, 2.4])
+loss(x) = sum(abs2, solve(with_model(plan, with_parameters(model, x)), smile) .- [1.5, 3.9, 8.6, 4.7, 2.4])
 ForwardDiff.gradient(loss, [0.25])
 Zygote.gradient(loss, [0.25])
 ```

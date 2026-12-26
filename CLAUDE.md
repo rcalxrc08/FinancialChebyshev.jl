@@ -26,7 +26,7 @@ Rules for every change:
 - Validations are named functions marked `ChainRulesCore.@non_differentiable`, called directly; throw `DomainError` /
   `ArgumentError`, never `@assert`.
 - Model parameters through FinancialMonteCarlo's `parameter_names`, `parameter_count`, `get_parameters`,
-  `set_parameters!`, never `getfield` by hand; nothing that duplicates FinancialMonteCarlo, FinancialToolbox or
+  `with_parameters`, never `getfield` by hand; nothing that duplicates FinancialMonteCarlo, FinancialToolbox or
   FinancialClosedForms. Tests take the closed form from FinancialClosedForms' `AnalyticMethod` (LocalRegistry).
 - `@inbounds` in the hot loops, where the indices are provably in range, after an explicit size check.
 - Black-Scholes through FinancialToolbox (`blsprice`, `blsimpv`, `blsvega`), never hand-written formulas; `@muladd`

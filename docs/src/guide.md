@@ -15,7 +15,7 @@ pricers, and models with tuple parameters or a shift.</p>
 
 The inner pricer here is FinancialClosedForms' `AnalyticMethod`, so the example runs in a second and every error is
 the interpolation's alone. The box names the parameters the proxy may vary (here `σ`, as in
-`FinancialMonteCarlo.get_parameters` of the model) and the log-moneyness `log(K / F)`.
+`get_parameters` of the model) and the log-moneyness `log(K / F)`.
 
 ```@example guide
 using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms
@@ -65,9 +65,9 @@ differentiate the kernel itself; the fit is a constant for all of them. A calibr
 
 ```julia
 using ForwardDiff, Zygote
-using FinancialMonteCarlo: set_parameters!
+using FinancialMonteCarlo: with_parameters
 quotes = [1.5, 3.9, 8.6, 4.7, 2.4]
-loss(x) = sum(abs2, solve(with_model(plan, set_parameters!(model, x)), smile) .- quotes)
+loss(x) = sum(abs2, solve(with_model(plan, with_parameters(model, x)), smile) .- quotes)
 ForwardDiff.gradient(loss, [0.25])
 Zygote.gradient(loss, [0.25])
 ```
