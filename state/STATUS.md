@@ -30,7 +30,7 @@ as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton
 
 - The default `tol` (median Monte Carlo standard error) stops early for a 1e5-path plain Monte Carlo (degree 8, ~60 bp
   of vol against the inner pricer on the vega ≥ 1 points); a smaller `tol` reaches the plateau. See D-002.
-- No CUDA. Copulas (matrix parameters) are not supported (#7 scope).
+- No CUDA. Multivariate models are not supported (#7 scope).
 - A whole tuple parameter (`:η`) is refused: each element is named, `(:η, 1), (:η, 2)`.
 - The timings of D-009 and of the documentation are those of 0.1.
 - The surface pricer goes through FinancialMonteCarlo's generic loop over the smiles.

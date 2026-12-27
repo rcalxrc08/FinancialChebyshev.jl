@@ -19,7 +19,6 @@ the interpolation's alone. The box names the parameters the proxy may vary (here
 
 ```@example guide
 using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms
-using FinancialMonteCarlo: EuropeanOptionSmile
 
 und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
 model = BlackScholesProcess(0.2)
@@ -65,7 +64,6 @@ differentiate the kernel itself; the fit is a constant for all of them. A calibr
 
 ```julia
 using ForwardDiff, Zygote
-using FinancialMonteCarlo: with_parameters
 quotes = [1.5, 3.9, 8.6, 4.7, 2.4]
 loss(x) = sum(abs2, solve(with_model(plan, with_parameters(model, x)), smile) .- quotes)
 ForwardDiff.gradient(loss, [0.25])
@@ -116,7 +114,7 @@ solve(with_model(plan, ShiftedProcess(LogNormalMixture((0.15, 0.27), (0.6,)), 0.
 The dimensions of the proxy are the entries of the box, in its order. The keyword `params` of `ChebyshevProxyMethod`
 picks some of them, or another order: `params = (:α, (:η, 2))`.
 
-Copulas (matrix parameters) are not supported.
+Multivariate models are not supported.
 
 ## What the proxy refuses
 

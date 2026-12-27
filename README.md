@@ -22,8 +22,8 @@ is fitted once, offline, and evaluated with the Clenshaw recurrence, so a calibr
 pricer. It works through FinancialMonteCarlo's plans: `init` fits, `solve` prices. The interpolation error decays exponentially in the degree for prices analytic in the parameters.
 
 It pays for slow inner pricers (Monte Carlo: a 12-strike smile in microseconds instead of milliseconds), not for
-closed forms or short Fourier sums, which are faster than the proxy. Measurements: the prototype report on
-rcalxrc08/FinancialCalibrator.jl#71 (`bench/chebyshev_prototype_report.md`, branch `claude/chebyshev-prototype`).
+closed forms or short Fourier sums, which are faster than the proxy. Measurements:
+[Accuracy and speed](https://rcalxrc08.github.io/FinancialChebyshev.jl/performance/).
 
 Reference: M. Gaß, K. Glau, M. Mahlstedt, M. Mair, *Chebyshev interpolation for parametric option pricing*,
 Finance and Stochastics 22, 701–731 (2018).
@@ -32,7 +32,6 @@ Finance and Stochastics 22, 701–731 (2018).
 
 ```julia
 using FinancialChebyshev, FinancialMonteCarlo
-using FinancialMonteCarlo: EuropeanOptionSmile, with_parameters
 
 und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
 model = BlackScholesProcess(0.2)
@@ -81,7 +80,7 @@ solve(with_model(plan, ShiftedProcess(LogNormalMixture((0.15, 0.27), (0.6,)), 0.
 The dimensions are the entries of the box, in its order; the keyword `params` of `ChebyshevProxyMethod` picks some of
 them, or another order (`params = (:α, (:η, 2))`).
 
-Copulas (matrix parameters) are not supported.
+Multivariate models are not supported.
 
 ## Behaviour
 
