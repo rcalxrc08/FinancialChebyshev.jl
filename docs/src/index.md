@@ -51,7 +51,7 @@ Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
 Pkg.add("FinancialChebyshev")
 ```
 
-Julia 1.10 or later. The API can still change.
+Julia 1.11 or later. The API can still change.
 
 ## Where to go next
 

@@ -13,7 +13,7 @@ Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
 Pkg.add("FinancialChebyshev")
 ```
 
-Julia 1.10 or later (CI on the LTS and the latest release).
+Julia 1.11 or later (CI on the latest release).
 
 `ChebyshevProxyMethod` wraps any pricing method of the FinancialMonteCarlo.jl ecosystem: Monte Carlo
 (FinancialMonteCarlo.jl, VibratoMonteCarlo.jl), Fourier (FinancialFFT.jl) or closed form. Inside a box of model
