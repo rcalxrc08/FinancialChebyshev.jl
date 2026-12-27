@@ -8,6 +8,8 @@ Documentation design (2026-12-28, branch `docs-design`, not merged before the au
 fold, among them the rate in the volatility (`(sqrt(b) + sqrt(a)) / (sqrt(b) - sqrt(a))` on `[a, b]`), checked against the proxy at build time (`docs/figures.jl`). #21
 (the tables of the performance page) is not part of it.
 
+Unreleased (2026-12-28): the functions without a derivative are in one list, `src/constants.jl`, for ChainRules, Enzyme and Mooncake (#23, D-014).
+
 Unreleased (2026-12-28): Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.2.2 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #139): `with_parameters` instead of `set_parameters!`; the helper of that name here is

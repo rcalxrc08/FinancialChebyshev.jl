@@ -4,11 +4,10 @@ using FinancialChebyshev
 import Mooncake
 using Mooncake: DefaultCtx
 
-# What is @non_differentiable for ChainRules: the fit of a maturity, a lock and an atomic field that Mooncake would otherwise
-# trace (its slice is an AbstractPlanStructure, without a tangent), and the validations.
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialChebyshev.fitted_slice), Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialChebyshev.check_pricing_inputs), Any, Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialChebyshev.check_box), Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialChebyshev.check_lengths), Any, Any}
+# The constants of the package, the list of src/constants.jl: without a rule Mooncake would trace the fit of a maturity, a lock and an atomic field
+# (its slice is an AbstractPlanStructure, without a tangent).
+for f in FinancialChebyshev.CONSTANTS
+    @eval Mooncake.@zero_derivative DefaultCtx Tuple{$(typeof(f)), Vararg}
+end
 
 end

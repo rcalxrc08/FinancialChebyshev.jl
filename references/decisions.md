@@ -134,3 +134,14 @@ added after the report, 2026-12-17), #5.
   alternating processes before it is believed (rcalxrc08/FinancialFFT.jl#162). No timings on the pushes to the default branch.
 - **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
 - **Status:** active
+
+## D-014 (2026-12-28) One list of the constants for differentiation (#23)
+
+- **Decision:** `CONSTANTS` in `src/constants.jl` names every function without a derivative: the fit of a maturity and the nine validations. The
+  `@non_differentiable` marks stay next to the functions, the extensions of Enzyme and Mooncake define their rules in a loop over the list, and a test
+  compares the list with the marks and with the rules. No back-end has an exception.
+- **Why:** the three rule systems do not read each other's marks, and the extensions had 4 of the 10. The same list as FinancialFFT.jl (its #166)
+  and FinancialCalibrator.jl (its #114).
+- **Consequences:** the same derivatives, and the same time: the six validations that had no rule run in `init`, outside of what is differentiated, or
+  are resolved by the compiler.
+- **Status:** active
