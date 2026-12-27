@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 02</span> Fit once, price many times</p>
+<p class="fc-kicker"><span>Guide</span> Fit once, price many times</p>
 ```
 
 # Using the proxy
@@ -83,7 +83,7 @@ optimizer visits must be inside the box.
 ## Monte Carlo inner pricers
 
 The proxy pays off for slow inner pricers. A Monte Carlo pricer must use the same random numbers at every node: a
-`MonteCarloConfiguration` with `reseed = true`, the default (see Theory, "Monte Carlo inner pricers"). The default
+`MonteCarloConfiguration` with `reseed = true`, the default (see [the theory](theory.md#Monte-Carlo-inner-pricers)). The default
 tolerance is then the Monte Carlo standard error at the center of the box, and the degrees stop on the plateau of the
 coefficients:
 

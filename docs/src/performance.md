@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 03</span> When the proxy pays off</p>
+<p class="fc-kicker"><span>Guide</span> When the proxy pays off</p>
 ```
 
 # Accuracy and speed
