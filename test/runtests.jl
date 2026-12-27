@@ -371,6 +371,24 @@ end
         end
     end
 
+    # The list of src/constants.jl against the @non_differentiable marks and the rules that the extensions define from it: a
+    # function marked and not listed is a constant for Zygote alone, Enzyme and Mooncake would differentiate it (#23)
+    @testset "Constants for differentiation" begin
+        constants = FinancialChebyshev.CONSTANTS
+        @test allunique(constants)
+        # the function of a rule, from the type at the given position of its signature
+        rule_function(method, position) = Base.unwrap_unionall(method.sig).parameters[position].instance
+        # @non_differentiable defines an frule, which the package writes for no other function (a second one, for keyword arguments, is of Core.kwcall)
+        frule = FinancialChebyshev.ChainRulesCore.frule
+        is_mark(m) = m.module === FinancialChebyshev && Base.unwrap_unionall(m.sig).parameters[1] === typeof(frule)
+        @test Set(rule_function(m, 3) for m in methods(frule) if is_mark(m)) == Set(constants)
+        enzyme_extension = Base.get_extension(FinancialChebyshev, :FinancialChebyshevEnzymeCoreExt)
+        @test Set(rule_function(m, 2) for m in methods(Enzyme.EnzymeRules.inactive) if m.module === enzyme_extension) == Set(constants)
+        @testset "Mooncake, $mode" for mode in (Mooncake.ForwardMode, Mooncake.ReverseMode)
+            @test all(f -> Mooncake.is_primitive(Mooncake.DefaultCtx, mode, Tuple{typeof(f), Float64}, Base.get_world_counter()), constants)
+        end
+    end
+
     @testset "Float32" begin
         box32 = (σ = (0.1f0, 0.5f0), logmoneyness = (-0.5f0, 0.3f0))
         und32, rf32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)

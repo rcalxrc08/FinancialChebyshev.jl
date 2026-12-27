@@ -4,6 +4,8 @@ _What is in flight. Layer 4: rewritten freely; GitHub issues are the source of t
 
 ## Current focus
 
+Unreleased (2026-12-28): the functions without a derivative are in one list, `src/constants.jl`, for ChainRules, Enzyme and Mooncake (#23, D-014).
+
 Unreleased (2026-12-28): Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.2.2 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #139): `with_parameters` instead of `set_parameters!`; the helper of that name here is
