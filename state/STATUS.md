@@ -1,8 +1,10 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-26
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-28
 
 ## Current focus
+
+Unreleased (2026-12-28): Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.2.2 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #139): `with_parameters` instead of `set_parameters!`; the helper of that name here is
 now `merge_parameters`.
@@ -18,7 +20,7 @@ workflow in every package of the author.
 
 Released 0.1.0 (2026-12-17), 0.1.1 (2026-12-18, #7: tuple elements `(:η, i)` and the shift `α` of a `ShiftedProcess`
 as dimensions, D-009; tests for LogNormalMixture, ShiftedProcess, Heston, Merton, Kou, NIG and Bachelier) and 0.1.2
-(2026-12-19: FinancialFFT 0.11 accepted, Codecov uploads with OIDC, #12, #13). CI on Julia lts and 1; coverage 97.6%.
+(2026-12-19: FinancialFFT 0.11 accepted, Codecov uploads with OIDC, #12, #13). Coverage 97.6%.
 
 ## Open issues
 
