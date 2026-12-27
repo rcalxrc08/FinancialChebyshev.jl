@@ -17,13 +17,13 @@ This workspace follows the Interpretable Context Methodology (layered context): 
 Startup: read `state/STATUS.md`, then route the task through `CONTEXT.md`.
 
 Map: `src/FinancialChebyshev.jl` includes `method.jl` (types, validations) → `clenshaw.jl` (smile kernel and its rule)
-→ `fit.jl` (`init`, adaptive fit, validation) → `pricer.jl` (`plan_price`, behind `solve`); `ext/` the constants of Enzyme and Mooncake; `test/runtests.jl` the suite; `benchmark/` the benchmarks compared on every pull request (`benchmark/CONTEXT.md`);
+→ `fit.jl` (`init`, adaptive fit, validation) → `pricer.jl` (`plan_price`, behind `solve`) → `constants.jl` (what has no derivative, one list for ChainRules, Enzyme and Mooncake, whose rules `ext/` defines from it); `test/runtests.jl` the suite; `benchmark/` the benchmarks compared on every pull request (`benchmark/CONTEXT.md`);
 `.github/workflows/CI.yml` (Julia 1, the latest release).
 
 Rules for every change:
 
 - CPU only. Generic floating point type: no `::Float64` nor Float64 literals on the pricing path; `Float32` must work.
-- Validations are named functions marked `ChainRulesCore.@non_differentiable`, called directly; throw `DomainError` /
+- Validations are named functions marked `ChainRulesCore.@non_differentiable` and listed in `CONSTANTS` (D-014), called directly; throw `DomainError` /
   `ArgumentError`, never `@assert`.
 - Model parameters through FinancialMonteCarlo's `parameter_names`, `parameter_count`, `get_parameters`,
   `with_parameters`, never `getfield` by hand; nothing that duplicates FinancialMonteCarlo, FinancialToolbox or

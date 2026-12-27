@@ -6,7 +6,7 @@
 | The smile kernel: contraction, 1-D Clenshaw, derivative coefficients, the `rrule` | `src/clenshaw.jl` | testsets "kernel", "gradients" |
 | `init`, the fit of a maturity (`fitted_slice`), the adaptive degrees, the node cache, the default `tol`, the validation errors of the report | `src/fit.jl` | testsets "init", "closed form inner", "seeded Monte Carlo", "BS by Monte Carlo", "other models" |
 | `plan_price` (behind `solve`) for `EuropeanOption` and `EuropeanOptionSmile`, the scaling to another market, the `rrule`s of an evaluation | `src/pricer.jl` | testsets "another market", "smile vs points", "gradients", "Float32" |
-| Enzyme and Mooncake: the fit and the validations as constants | `ext/FinancialChebyshevEnzymeCoreExt.jl`, `ext/FinancialChebyshevMooncakeExt.jl` | testset "Mooncake and Enzyme" |
+| A function without a derivative: its `@non_differentiable` mark next to it and its line in `CONSTANTS`, from which the extensions of Enzyme and Mooncake define their rules (D-014) | `src/constants.jl`, `ext/FinancialChebyshevEnzymeCoreExt.jl`, `ext/FinancialChebyshevMooncakeExt.jl` | testsets "Constants for differentiation", "Mooncake and Enzyme" |
 | Timings, the suite compared on every pull request | `benchmark/` (`benchmark/CONTEXT.md`) | the comment of the pull request |
 | Why a structure or rule exists | `references/decisions.md` | |
 | What is being worked on | `state/STATUS.md` | |

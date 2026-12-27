@@ -22,6 +22,7 @@ include("method.jl")
 include("clenshaw.jl")
 include("fit.jl")
 include("pricer.jl")
+include("constants.jl")
 
 export ChebyshevProxyMethod
 # the verbs of the plans, for `using FinancialChebyshev` alone
