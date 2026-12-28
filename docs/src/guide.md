@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 02</span> Fit once, price many times</p>
+<p class="fc-kicker"><span>Guide</span> Fit once, price many times</p>
 ```
 
 # Using the proxy
@@ -39,7 +39,8 @@ plan.structure.reports[2]
 
 ```@example guide
 smile = EuropeanOptionSmile(1.0, [80.0, 90.0, 100.0, 110.0, 120.0], [false, false, true, true, true])
-[solve(with_model(plan, BlackScholesProcess(0.25)), smile) pricer(BlackScholesProcess(0.25), und, rate, AnalyticMethod(), smile)]
+other = BlackScholesProcess(0.25)
+[solve(with_model(plan, other), smile) pricer(other, und, rate, AnalyticMethod(), smile)]
 ```
 
 ## Another market
@@ -83,7 +84,7 @@ optimizer visits must be inside the box.
 ## Monte Carlo inner pricers
 
 The proxy pays off for slow inner pricers. A Monte Carlo pricer must use the same random numbers at every node: a
-`MonteCarloConfiguration` with `reseed = true`, the default (see Theory, "Monte Carlo inner pricers"). The default
+`MonteCarloConfiguration` with `reseed = true`, the default (see [the theory](theory.md#Monte-Carlo-inner-pricers)). The default
 tolerance is then the Monte Carlo standard error at the center of the box, and the degrees stop on the plateau of the
 coefficients:
 
@@ -106,7 +107,8 @@ A dimension is a key of `get_parameters(model)` naming a scalar, or `(name, i)`,
 
 ```@example guide
 model = ShiftedProcess(LogNormalMixture((0.15, 0.3), (0.6,)), 0.1)
-method = ChebyshevProxyMethod(AnalyticMethod(), (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), logmoneyness = (-0.5, 0.3)))
+box = (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), logmoneyness = (-0.5, 0.3))
+method = ChebyshevProxyMethod(AnalyticMethod(), box)
 plan = init(method, model, und, rate; T = 1.0)
 solve(with_model(plan, ShiftedProcess(LogNormalMixture((0.15, 0.27), (0.6,)), 0.17)), smile)
 ```

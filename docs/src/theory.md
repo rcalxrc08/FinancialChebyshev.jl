@@ -1,9 +1,9 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 01</span> Why a polynomial can replace a pricer</p>
+<p class="fc-kicker"><span>Theory</span> Why a polynomial can replace a pricer</p>
 ```
 
-# Theory
+# Chebyshev interpolation of prices
 
 ```@raw html
 <p class="fc-page-lede">Chebyshev interpolation of option prices in the model parameters and the log-moneyness: why it
@@ -53,29 +53,30 @@ Two properties of these points make the method practical:
 Let ``E_\rho`` be the Bernstein ellipse with foci ``\pm 1`` and semi-axes summing to ``\rho > 1``: the image of the
 circle ``|z| = \rho`` under ``x = (z + z^{-1}) / 2``.
 
-**Theorem** (Trefethen [2], Theorems 8.1 and 8.2). If ``f`` is analytic in the interior of ``E_\rho`` and bounded
-there by ``M``, then
+!!! theorem "Convergence of the interpolant (Trefethen [2], Theorems 8.1 and 8.2)"
+    If ``f`` is analytic in the interior of ``E_\rho`` and bounded there by ``M``, then
 
-```math
-|c_k| \le 2 M \rho^{-k}, \qquad \|f - p_n\|_\infty \le \frac{4 M \rho^{-n}}{\rho - 1}.
-```
+    ```math
+    |c_k| \le 2 M \rho^{-k}, \qquad \|f - p_n\|_\infty \le \frac{4 M \rho^{-n}}{\rho - 1}.
+    ```
 
-*Sketch of the proof.* With ``x = \cos\theta`` and ``z = e^{i\theta}``,
+!!! details "Proof"
+    With ``x = \cos\theta`` and ``z = e^{i\theta}``, for ``k \ge 1``,
 
-```math
-c_k = \frac{2}{\pi} \int_0^\pi f(\cos\theta) \cos(k\theta)\, d\theta
-    = \frac{1}{\pi i} \oint_{|z| = 1} f\!\left(\frac{z + z^{-1}}{2}\right) z^{-k-1}\, dz
-```
+    ```math
+    c_k = \frac{2}{\pi} \int_0^\pi f(\cos\theta) \cos(k\theta)\, d\theta
+        = \frac{1}{\pi i} \oint_{|z| = 1} f\!\left(\frac{z + z^{-1}}{2}\right) z^{-k-1}\, dz .
+    ```
 
-for ``k \ge 1``. The integrand is analytic in the annulus ``\rho^{-1} < |z| < \rho``, so the contour can be moved to
-``|z| = s`` for any ``s < \rho``. There the integrand is bounded by ``M s^{-k-1}`` and the contour has length
-``2\pi s``, so ``|c_k| \le 2 M s^{-k}``; let ``s \to \rho``. The interpolant differs from the truncated series only
-by aliasing: at the points ``x_j`` the polynomial ``T_{2mn \pm k}`` takes the values of ``T_k``, so ``p_n`` adds every
-coefficient of degree above ``n`` onto one of degree at most ``n``. Hence
+    The integrand is analytic in the annulus ``\rho^{-1} < |z| < \rho``, so the contour can be moved to ``|z| = s`` for any ``s < \rho``. There the integrand is bounded by ``M s^{-k-1}`` and the contour has length ``2\pi s``, so
+    ``|c_k| \le 2 M s^{-k}``; let ``s \to \rho``.
 
-```math
-\|f - p_n\|_\infty \le 2 \sum_{k > n} |c_k| \le 4 M \sum_{k > n} \rho^{-k} = \frac{4 M \rho^{-n}}{\rho - 1}. \qquad \square
-```
+    The interpolant differs from the truncated series only by aliasing: at the points ``x_j`` the polynomial ``T_{2mn \pm k}`` takes the values of ``T_k``, so ``p_n`` adds every coefficient of degree above ``n`` onto one of degree at most
+    ``n``. Hence
+
+    ```math
+    \|f - p_n\|_\infty \le 2 \sum_{k > n} |c_k| \le 4 M \sum_{k > n} \rho^{-k} = \frac{4 M \rho^{-n}}{\rho - 1}.
+    ```
 
 Two consequences shape the method:
 
@@ -105,19 +106,46 @@ when the characteristic function of the log-price is analytic in the parameters,
 (Black–Scholes, Merton, Kou, Variance Gamma, NIG, Heston on suitable boxes). The payoff ``(S_T - K)^+`` has a kink in
 ``S_T``, but the expectation smooths it: the price is a smooth function of ``K`` as soon as ``S_T`` has a smooth density.
 
-Black–Scholes shows both effects. In the log-moneyness ``k = \log(K / F)`` the price is
+### The rate for Black and Scholes
+
+In the log-moneyness ``k = \log(K / F)`` the price is
 
 ```math
 C(\sigma, k) = e^{-rT} F \left( \Phi(d_1) - e^{k}\, \Phi(d_2) \right), \qquad d_{1,2} = \frac{-k}{\sigma\sqrt{T}} \pm \frac{\sigma\sqrt{T}}{2},
 ```
 
-entire in ``k`` and analytic in ``\sigma`` away from ``\sigma = 0``. The singularity at ``\sigma = 0`` (where the price
-tends to the kinked payoff) limits ``\rho`` in the ``\sigma`` direction: a box whose lower volatility is close to 0
-needs a higher degree. The prototype measured this (Accuracy and speed): the coefficients decay geometrically in both
-directions, those in ``k`` 20 to 40 times larger than those in ``\sigma`` at the same degree.
+and the rate of convergence in ``\sigma`` can be read from the box.
+
+!!! theorem "The rate in the volatility"
+    On ``\sigma \in [a, b]``, ``0 < a < b``, the error of the interpolant of degree ``n`` in ``\sigma`` is ``O(\rho^{-n})`` for every ``\rho < \rho^*``, with
+
+    ```math
+    \rho^* = \frac{\sqrt b + \sqrt a}{\sqrt b - \sqrt a}.
+    ```
+
+!!! details "Proof"
+    ``\Phi`` is entire, so for ``k \ne 0`` the only singularity of ``C(\cdot, k)`` in the complex plane is ``\sigma = 0``, where ``d_{1,2}`` have a pole. The map of ``[a, b]`` onto ``[-1, 1]`` takes it to ``x_0 = -(a + b) / (b - a)``. The ellipse
+    ``E_\rho`` crosses the real axis at ``\pm (\rho + \rho^{-1}) / 2``, so it leaves ``x_0`` outside as long as
+
+    ```math
+    \rho < |x_0| + \sqrt{x_0^2 - 1} = \frac{a + b + 2 \sqrt{ab}}{b - a} = \frac{(\sqrt a + \sqrt b)^2}{(\sqrt b - \sqrt a)(\sqrt b + \sqrt a)} = \rho^* .
+    ```
+
+    For such a ``\rho`` the price is analytic on the closed ellipse and bounded there, and the previous theorem applies. For ``k = 0`` the price is entire in ``\sigma`` and the error falls faster still.
+
+A lower volatility close to zero costs degrees: with ``b = 0.5``, ``\rho^*`` is 4.4 for ``a = 0.2`` and 1.9 for ``a = 0.05``. The proxy follows the rate. These are its largest errors against the closed form, with a degree in ``k`` high
+enough not to matter:
+
+```@eval
+Main.DocumentationFigures.rate_table()
+```
+
+In ``k`` the price is entire, so the convergence is faster than any geometric rate, but from larger coefficients: 20 to 40 times those in ``\sigma`` at the same degree ([Accuracy and speed](performance.md)).
+
+### The variables of the box
 
 The box uses the log-moneyness, not the strike, and the smile near the money, where it varies most, sits in the middle of
-the interval. The formula above also shows that the market enters only through the factor ``e^{-rT} F = S_0 e^{-dT}``. The
+the interval. The formula also shows that the market enters only through the factor ``e^{-rT} F = S_0 e^{-dT}``. The
 same holds for every model whose log-return does not depend on the spot (the Lévy processes, Heston, the lognormal
 mixtures and their shifted versions): ``C = S_0 e^{-dT}\, c(\theta, k)``. One interpolant of a maturity therefore serves
 every spot, dividend and rate, by a ratio of these factors, and the derivatives with respect to them are exact
