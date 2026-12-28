@@ -14,9 +14,10 @@ of a few microseconds.</p>
 <a class="fc-btn fc-btn-primary" href="#Quick-start">Get Started <span aria-hidden="true">→</span></a>
 <a class="fc-btn" href="https://github.com/rcalxrc08/FinancialChebyshev.jl">View on GitHub</a>
 </nav>
-<pre class="fc-hero-code"><code><span class="k">method</span> = ChebyshevProxyMethod(mc, (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)))
-<span class="k">plan</span> = init(method, model, und, rate; T = 1.0)  <span class="c"># offline</span>
-solve(with_model(plan, model), smile)          <span class="c"># online, μs</span></code></pre>
+<pre class="fc-hero-code"><code><span class="k">box</span> = (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3))
+<span class="k">method</span> = ChebyshevProxyMethod(mc, box)
+<span class="k">plan</span> = init(method, model, und, rate; T = 1.0)
+solve(with_model(plan, model), smile)  <span class="c"># a few μs</span></code></pre>
 </div>
 <figure class="fc-hero-figure">
 <img src="assets/figures/convergence-dark.svg" alt="Largest error of the interpolant against its own pricer, by degree, for a closed form and for a Monte Carlo pricer">
