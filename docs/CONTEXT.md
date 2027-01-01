@@ -5,20 +5,18 @@
 | Load | Why |
 |:--|:--|
 | `make.jl` | the pages, the module, `canonical = "https://rcalxrc08.github.io/FinancialChebyshev.jl/"`, `checkdocs = :exports` |
-| `figures.jl` | the hero figure (error against degree, a closed form and a Monte Carlo pricer) and the table of the rate in `σ`, computed at build time |
-| `src/index.md` | home: quick start, the mathematics in short, what the proxy does |
+| `references/docs_design.md` | the reader, the job of each page, the rules of the text and of the look |
+| `figures.jl` | the picture of the home page, the errors by degree, and the table of the rate in `σ`, computed at build time |
+| `src/index.md` | home: the code and its picture, what the proxy does, when it is for you |
+| `src/guide.md` | the box, prices, the report, a simulation inside, derivatives, calibration, tuple parameters, errors |
+| `src/performance.md` | the time of a smile (`src/assets/measurements.toml`, the prototype's measurements), the cost of the fit, the error |
 | `src/theory.md` | Chebyshev points, the Bernstein-ellipse bound with its proof, tensor grids, analyticity of option prices, the rate `ρ*` for Black–Scholes and its check, Monte Carlo inner pricers (common random numbers, the plateau rule), the choice of the degrees, Clenshaw, derivatives, the vol error |
-| `src/guide.md` | usage: `@example` blocks run at build time with FinancialClosedForms' `AnalyticMethod` (fast); the Monte Carlo and AD examples are not run |
-| `src/performance.md` | the prototype's measurements (FinancialCalibrator.jl#71), with their source and setting; not timed at build time |
 | `src/api.md` | the exported names |
 | `src/assets/*` | the design shared with the other sites |
 
 ## Process
 
-- The design is shared by the docs of all the rcalxrc08 packages (identical copies of `src/assets/{style,site,home,figures}.css`, `theme.js` (the theme of the system, unless the reader picks one), `page.js`: edit them together). Its rules (2026-12-28): text at about 75 characters a
-  line, code, tables, figures and formulas across the column (lines of code up to about 90 characters, or they scroll); one colour for links, inline code without colour; no numbers, chips or strips of links by hand (`page.js` lists the
-  sections of a page on the right of a wide screen); table headers as they are written, never in capitals; statements as `!!! theorem "…"` or `!!! definition "…"`, a long proof or table as `!!! details "…"`; the home page is what it
-  is, how to start, the mathematics in short, then the rest.
+- The text, the look and how each part is built follow `references/docs_design.md`.
 - Formulas in ```` ```math ```` blocks and ` ``x`` ` inline (Documenter); every statement of the theory page cites its source.
 - Measured numbers say where they come from; replace the prototype's with the package's own when they are measured.
 

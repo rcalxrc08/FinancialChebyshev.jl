@@ -1,21 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> Why a polynomial can replace a pricer</p>
-```
-
 # Chebyshev interpolation of prices
 
-```@raw html
-<p class="fc-page-lede">Chebyshev interpolation of option prices in the model parameters and the log-moneyness: why it
-converges exponentially for smooth pricers, what a Monte Carlo pricer changes, how the degrees are chosen, and how the
-proxy is evaluated and differentiated.</p>
-</div>
-```
+A price that changes smoothly with the parameters is close to a polynomial. This page says how close, how the degrees are chosen, what a simulation inside the proxy changes, and how the polynomial is evaluated and differentiated.
 
-The idea is that of Gaß, Glau, Mahlstedt and Mair [1]. In a calibration the same pricer is called for many parameter
-values of the same model, maturity and underlying. If the price is smooth in the parameters and in the strike, a
-polynomial fitted once at a few well-chosen points reproduces it to high accuracy. The polynomial costs a few
-microseconds to evaluate, where the pricer may take milliseconds (Monte Carlo) or more.
+The idea is that of Gaß, Glau, Mahlstedt and Mair [1].
 
 ## Chebyshev polynomials and points
 
@@ -97,7 +84,7 @@ interpolating ``f`` on the grid of Chebyshev points of each dimension. If ``f`` 
 ellipses ``E_{\rho_1} \times \dots \times E_{\rho_d}`` and bounded there by ``M``, the error is of order
 ``M \sum_i \rho_i^{-n_i}`` up to constants (Gaß et al. [1], Section 2, give them): each dimension converges at
 its own rate, so each gets its own degree. The cost of the fit is the number of grid nodes, ``\prod_i (n_i + 1)``: a full
-tensor grid is practical for three or four dimensions (sparse grids and tensor trains for more: issue #4).
+tensor grid is practical for three or four dimensions.
 
 ## Option prices are analytic
 
@@ -133,14 +120,13 @@ and the rate of convergence in ``\sigma`` can be read from the box.
 
     For such a ``\rho`` the price is analytic on the closed ellipse and bounded there, and the previous theorem applies. For ``k = 0`` the price is entire in ``\sigma`` and the error falls faster still.
 
-A lower volatility close to zero costs degrees: with ``b = 0.5``, ``\rho^*`` is 4.4 for ``a = 0.2`` and 1.9 for ``a = 0.05``. The proxy follows the rate. These are its largest errors against the closed form, with a degree in ``k`` high
-enough not to matter:
+A lower volatility close to zero costs degrees: with ``b = 0.5``, ``\rho^*`` is 4.4 for ``a = 0.2`` and 1.9 for ``a = 0.05``. The proxy follows the rate. The table compares it with the factor by which each degree divides the largest error against the closed form, from degree 8 to degree 16, with a degree in ``k`` high enough not to matter:
 
 ```@eval
 Main.DocumentationFigures.rate_table()
 ```
 
-In ``k`` the price is entire, so the convergence is faster than any geometric rate, but from larger coefficients: 20 to 40 times those in ``\sigma`` at the same degree ([Accuracy and speed](performance.md)).
+In ``k`` the price is entire, so the convergence is faster than any geometric rate, but from larger coefficients: 20 to 40 times those in ``\sigma`` at the same degree.
 
 ### The variables of the box
 

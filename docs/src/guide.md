@@ -1,127 +1,136 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Guide</span> Fit once, price many times</p>
-```
+# Fit and use a proxy
 
-# Using the proxy
+A proxy has two steps. `init` calls your pricer and fits the polynomial, once. `solve` prices with the polynomial, as often as you like.
 
-```@raw html
-<p class="fc-page-lede">The box, the fit and its report, pricing and differentiating the proxy, Monte Carlo inner
-pricers, and models with tuple parameters or a shift.</p>
-</div>
-```
+The examples use [`AnalyticMethod`](https://rcalxrc08.github.io/FinancialClosedForms.jl/), which has no error of its own, so every difference that you see is the proxy's. In your code put the slow method in its place.
 
-## A first proxy
+## Choose the box
 
-The inner pricer here is FinancialClosedForms' `AnalyticMethod`, so the example runs in a second and every error is
-the interpolation's alone. The box names the parameters the proxy may vary (here `σ`, as in
-`get_parameters` of the model) and the log-moneyness `log(K / F)`.
+The box says which parameters can change and between which values. The names are those of `get_parameters`:
 
 ```@example guide
 using FinancialChebyshev, FinancialMonteCarlo, FinancialClosedForms
 
 und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
 model = BlackScholesProcess(0.2)
-method = ChebyshevProxyMethod(AnalyticMethod(), (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)))
+get_parameters(model)
+```
+
+`logmoneyness` is always in the box: it is the logarithm of the strike over the forward, here from ``-0.5`` (a strike of 61) to ``0.3`` (136).
+
+```@example guide
+box = (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3))
+method = ChebyshevProxyMethod(AnalyticMethod(), box)
 plan = init(method, model, und, rate; T = [0.5, 1.0])
 nothing # hide
 ```
 
-`init` fits the maturities in `T`; any other maturity is fitted at its first payoff. The report of each maturity says which degree each dimension reached and why it stopped, the trailing coefficients,
-the number of inner calls and the errors measured between the nodes:
+- **Keep the box as small as your problem allows.** A volatility near zero costs the most, see [the rate](theory.md#The-rate-for-Black-and-Scholes)
+- **Leave out the parameters that do not change.** They keep the values of the model that you give to `init`
+- **Give all the maturities in `T`.** Another maturity works too, and is fitted the first time you ask for it
+
+Outside the box the proxy throws an error and does not extrapolate.
+
+## Price
+
+`with_model` changes the parameters and `solve` gives the prices of an option, a smile or a surface:
 
 ```@example guide
-plan.structure.reports[2]
-```
-
-`solve` prices on the plan, and `with_model` gives it another model of the same type, whose parameters are inside the box
-(those that are not dimensions of the proxy stay as they were in `init`):
-
-```@example guide
-smile = EuropeanOptionSmile(1.0, [80.0, 90.0, 100.0, 110.0, 120.0], [false, false, true, true, true])
+strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
+smile = EuropeanOptionSmile(1.0, strikes, strikes .>= 100)
 other = BlackScholesProcess(0.25)
 [solve(with_model(plan, other), smile) pricer(other, und, rate, AnalyticMethod(), smile)]
 ```
 
-## Another market
+The left column is the proxy, and the right one the formula.
 
-The interpolants are functions of ``\log(K / F)``. Where the prices scale with the forward, ``C(K) = S_0 e^{-\int d}\,
-c(\log(K / F))``, the same fit serves every spot, dividend and rate: every model of FinancialMonteCarlo with a
-characteristic exponent (Black–Scholes, the Lévy processes, Heston), the lognormal mixtures and their shifted versions.
+`with_market` changes the spot, the dividend and the rate. The strikes that the box covers move with the forward:
 
 ```@example guide
 und2, rate2 = Underlying(104.0, 0.015), ZeroRate(0.03)
 [solve(with_market(plan, und2, rate2), smile) pricer(model, und2, rate2, AnalyticMethod(), smile)]
 ```
 
-The box is in log-moneyness, so the strikes that it covers move with the forward. Bachelier's prices do not scale: its
-proxy is for the market given to `init`, and any other one throws an `ArgumentError`.
+In Bachelier's model the prices do not scale with the forward, so its proxy works only in the market of `init`.
 
-## Differentiating
+## Check the error
 
-The proxy is generic in the number type: ForwardDiff's dual numbers go through the Clenshaw recurrence, and Zygote
-uses the reverse rule of the smile kernel. Mooncake and Enzyme (reverse and forward, without runtime activity)
-differentiate the kernel itself; the fit is a constant for all of them. A calibration loss in the model parameters:
+There is one report for each maturity:
+
+```@example guide
+report = plan.structure.reports[2]
+(; report.price_error, report.vol_error)
+```
+
+```@example guide
+(; report.degrees, report.status, report.calls)
+```
+
+- **`price_error`** and **`vol_error`**: the largest difference from your pricer at random points, as a price and as an implied volatility. `1e-4` in `vol_error` is one basis point of volatility
+- **`status`**: why each degree stopped growing. `:tol` means that the tolerance is reached. `:plateau` means that only the noise of the simulation is left. `:maxdegree` means that the fit is not finished: use a larger `maxdegree` or a smaller box
+- **`calls`**: how many times your pricer ran
+
+The error in volatility leaves out the options whose price hardly depends on the volatility. There any small error of a price is a large one in volatility.
+
+For a smaller error give a tolerance, which is an error in price: `ChebyshevProxyMethod(inner, box; tol = 1e-4)`. Without one, a simulation gets its own standard error, and the other methods get ``1.5 \cdot 10^{-8}`` times the spot.
+
+## Use a simulation
+
+The proxy copies its pricer, with the error of the simulation. So use many paths: you pay for them only in the fit.
+
+Each fit point must have the same random numbers, and this is the default of `MonteCarloConfiguration`. With `reseed = false` the package refuses the method, because the proxy would be worse than one simulation ([why](theory.md#Monte-Carlo-inner-pricers)).
+
+```@example guide
+simulation = MonteCarloConfiguration(100_000, 1)
+noisy = init(ChebyshevProxyMethod(simulation, box; tol = 1e-3), model, und, rate; T = 1.0)
+report = noisy.structure.reports[1]
+(; report.price_error, report.vol_error)
+```
+
+`price_error` is the distance from the simulation, not from the true price.
+
+## Differentiate
+
+Write the prices as a function of the numbers, and use the package that you prefer:
 
 ```julia
 using ForwardDiff, Zygote
 quotes = [1.5, 3.9, 8.6, 4.7, 2.4]
 loss(x) = sum(abs2, solve(with_model(plan, with_parameters(model, x)), smile) .- quotes)
 ForwardDiff.gradient(loss, [0.25])
-Zygote.gradient(loss, [0.25])
+Zygote.gradient(loss, [0.25])[1]   # the same
 ```
 
-The derivatives with respect to the spot, the dividend and the rate come from `with_market(plan, Underlying(S0, d),
-ZeroRate(r))` in the same way.
+The fit is a constant for all the packages. For the delta or the rho, differentiate `with_market(plan, Underlying(S, d), ZeroRate(r))` in the same way.
 
-## Calibrating
+## Calibrate
 
-[FinancialCalibrator](https://rcalxrc08.github.io/FinancialCalibrator.jl/) (0.7) prices its loss on a plan, so the method
-itself goes in: `calibrate(model, und, ChebyshevProxyMethod(mc, box), mkt)` fits each maturity of the market data once,
-before the optimizer starts, and then prices on the interpolants. The starting parameters and every point that the
-optimizer visits must be inside the box.
-
-## Monte Carlo inner pricers
-
-The proxy pays off for slow inner pricers. A Monte Carlo pricer must use the same random numbers at every node: a
-`MonteCarloConfiguration` with `reseed = true`, the default (see [the theory](theory.md#Monte-Carlo-inner-pricers)). The default
-tolerance is then the Monte Carlo standard error at the center of the box, and the degrees stop on the plateau of the
-coefficients:
+[FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/) takes the method itself. It fits each maturity once, before the optimizer starts:
 
 ```julia
-mc = MonteCarloConfiguration(100_000, 1; seed = 0)
-method = ChebyshevProxyMethod(mc, (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)); maxdegree = 32)
-plan = init(method, model, und, rate; T = 1.0)
-plan.structure.reports[1].status   # :tol, :plateau or :maxdegree per dimension
+using FinancialCalibrator
+
+strikes = [[80.0, 100.0, 120.0], [80.0, 100.0, 120.0]]
+surface = EuropeanOptionSurface([0.5, 1.0], strikes, [k .> 100 for k in strikes])
+vols = [0.25, 0.22, 0.21, 0.24, 0.22, 0.21]   # the quotes
+result = calibrate(BlackScholesProcess(0.2), und, rate, method, surface, vols)
 ```
 
-The proxy reproduces its inner pricer, Monte Carlo error included: the fit costs ``\prod (n_i + 1)`` inner calls, so an
-accurate (slow) inner pricer is affordable.
+The starting parameters must be in the box, and so must every point that the optimizer visits. Leave room around the values that you expect. If the result says "not converged in 0 iterations", the optimizer tried a point outside: use a larger box.
 
-## Tuple parameters and the shift
+## Change a volatility of a mixture, or a shift
 
-A dimension is a key of `get_parameters(model)` naming a scalar, or `(name, i)`, the element `i` of a tuple parameter
-(the volatilities `η` and the weights `λ` of a `LogNormalMixture`). The box mirrors the shape of the parameters: one
-`(lower, upper)` per element of a tuple, `nothing` for the elements that stay fixed. A `ShiftedProcess` adds its shift
-`α` to the parameters of its inner model:
+Some models have a list of parameters, such as the volatilities `η` of a mixture. Give one interval for each element, and `nothing` for an element that does not change. A `ShiftedProcess` adds its shift `α`:
 
 ```@example guide
-model = ShiftedProcess(LogNormalMixture((0.15, 0.3), (0.6,)), 0.1)
+mixture = ShiftedProcess(LogNormalMixture((0.15, 0.3), (0.6,)), 0.1)
 box = (η = (nothing, (0.2, 0.4)), α = (0.0, 0.3), logmoneyness = (-0.5, 0.3))
-method = ChebyshevProxyMethod(AnalyticMethod(), box)
-plan = init(method, model, und, rate; T = 1.0)
+plan = init(ChebyshevProxyMethod(AnalyticMethod(), box), mixture, und, rate; T = 1.0)
 solve(with_model(plan, ShiftedProcess(LogNormalMixture((0.15, 0.27), (0.6,)), 0.17)), smile)
 ```
 
-The dimensions of the proxy are the entries of the box, in its order. The keyword `params` of `ChebyshevProxyMethod`
-picks some of them, or another order: `params = (:α, (:η, 2))`.
+## If you get an error
 
-Multivariate models are not supported.
-
-## What the proxy refuses
-
-- A parameter or a strike outside the box: `DomainError`.
-- Another model type, other values of the parameters that are not dimensions, another market for a model whose prices do
-  not scale with the forward: `ArgumentError`.
-- A Monte Carlo inner pricer without a fixed seed (`reseed = false`): `ArgumentError` from `ChebyshevProxyMethod`.
-- `pricer`, whose fit would serve one call: `ArgumentError`.
+- **`DomainError`**: a parameter or a strike is outside the box
+- **`ArgumentError`**: the model has another type than the one of `init`, or another value of a parameter that is not in the box. In Bachelier's model, also another market
+- **`ArgumentError` from `pricer`**: use `init` and `solve`. A fit for one price would cost more than the price
