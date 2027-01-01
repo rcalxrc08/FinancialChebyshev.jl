@@ -1,10 +1,12 @@
 # Status
 
-_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2026-12-28
+_What is in flight. Layer 4: rewritten freely; GitHub issues are the source of truth._ Updated: 2027-01-02
 
 ## Current focus
 
-Documentation design (2026-12-28, branch `docs-design`, not merged before the author's review): Guides, Theory, Reference; the theory as theorems with proofs that
+Documentation redesigned again (2027-01-01, #27, merged): the home page shows a price and says first when the proxy is worth it; the theory as it was. The choices are in `references/docs_design.md`. To check: a calibration on a small box of parameters may say "not converged" after 0 iterations.
+
+Documentation design (2026-12-28, #26, merged): Guides, Theory, Reference; the theory as theorems with proofs that
 fold, among them the rate in the volatility (`(sqrt(b) + sqrt(a)) / (sqrt(b) - sqrt(a))` on `[a, b]`), checked against the proxy at build time (`docs/figures.jl`). #21
 (the tables of the performance page) is not part of it.
 
