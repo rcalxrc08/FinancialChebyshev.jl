@@ -1,12 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Reference</span> Every documented name</p>
-```
+# API
 
-# API reference
+Every exported name.
 
-```@raw html
-</div>
+```@index
 ```
 
 ## Module
@@ -24,8 +20,7 @@ FinancialMonteCarlo.init(::ChebyshevProxyMethod, ::FinancialMonteCarlo.BaseProce
 
 ## Pricing
 
-`init` returns a plan of [FinancialMonteCarlo](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/), whose verbs this
-package exports again:
+`init` returns a plan of [FinancialMonteCarlo](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/), whose functions this package exports again:
 
 - `solve(plan, payoff)`: the price of an `EuropeanOption`, the prices of an `EuropeanOptionSmile` or of an
   `EuropeanOptionSurface`;

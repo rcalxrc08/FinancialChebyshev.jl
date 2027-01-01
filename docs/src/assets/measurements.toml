@@ -1,0 +1,9 @@
+# The times shown in the chart of performance.md, and the numbers of its text, measured by hand on the author's PC.
+# docs/figures.jl draws them. Source: the feasibility study of rcalxrc08/FinancialCalibrator.jl#71.
+measured = "17 December 2026"
+machine = "on the CPU, one thread, with the prototype of this package"
+
+# μs, a smile of 12 strikes: Black-Scholes, one year, the proxy on volatilities from 10% to 50%
+[smile]
+names = ["simulation, 100,000 paths", "proxy, degree 32", "proxy, degree 16", "proxy, degree 8", "formula"]
+times = [1960, 7.33, 1.63, 0.51, 0.52]

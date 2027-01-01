@@ -1,108 +1,119 @@
 ```@raw html
-<div class="fc-hero">
+<div class="fc-hero fc-hero-wide">
 <div class="fc-hero-text">
-<p class="fc-eyebrow">FinancialChebyshev.jl</p>
 ```
 
-# Chebyshev Proxies of Slow Option Pricers
+# Make a slow option pricer fast
 
 ```@raw html
-<p class="fc-lede">Fit a Chebyshev interpolant of a pricer once, over a box of model parameters and log-moneyness, then
-price and differentiate it in microseconds inside a calibration loop: a Monte Carlo smile of milliseconds becomes one
-of a few microseconds.</p>
-<nav class="fc-cta">
-<a class="fc-btn fc-btn-primary" href="#Quick-start">Get Started <span aria-hidden="true">→</span></a>
-<a class="fc-btn" href="https://github.com/rcalxrc08/FinancialChebyshev.jl">View on GitHub</a>
+<p class="fc-lede">A calibration prices the same options thousands of times, each time with other parameters. FinancialChebyshev.jl prices them at a few well-chosen parameters, draws a polynomial through the results, and then uses the polynomial. A smile that takes milliseconds with a simulation takes microseconds, and you can differentiate it.</p>
+<nav class="fc-cta" aria-label="Start here">
+<a class="fc-btn fc-btn-primary" href="guide/">Fit your first proxy</a>
+<a class="fc-btn" href="https://github.com/rcalxrc08/FinancialChebyshev.jl">View the source on GitHub</a>
 </nav>
-<pre class="fc-hero-code"><code><span class="k">box</span> = (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3))
-<span class="k">method</span> = ChebyshevProxyMethod(mc, box)
-<span class="k">plan</span> = init(method, model, und, rate; T = 1.0)
-solve(with_model(plan, model), smile)  <span class="c"># a few μs</span></code></pre>
 </div>
-<figure class="fc-hero-figure">
-<img src="assets/figures/convergence-dark.svg" alt="Largest error of the interpolant against its own pricer, by degree, for a closed form and for a Monte Carlo pricer">
-<img src="assets/figures/convergence-light.svg" alt="Largest error of the interpolant against its own pricer, by degree, for a closed form and for a Monte Carlo pricer">
-<figcaption>Black–Scholes at one year, volatilities from 10% to 50%, computed when this site was built. The error falls exponentially with the degree. A Monte Carlo pricer adds a floor: the kinks of its paths, far below its own error.</figcaption>
-</figure>
-</div>
+<div class="fc-pair">
+<div class="fc-pair-code">
 ```
-
-## Quick start
-
-The package is in a registry of its own, with the packages it works with:
-
-```julia
-using Pkg
-Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
-Pkg.add(["FinancialChebyshev", "FinancialMonteCarlo"])
-```
-
-A smile priced by Monte Carlo, and its proxy over a box of volatilities and log-moneyness ``\log(K / F)``:
 
 ```@example home
 using FinancialChebyshev, FinancialMonteCarlo
 
 und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
-model = BlackScholesProcess(0.2)
-smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 
-mc = MonteCarloConfiguration(100_000, 1; seed = 0)
-method = ChebyshevProxyMethod(mc, (σ = (0.1, 0.5), logmoneyness = (-0.5, 0.3)))
-plan = init(method, model, und, rate; T = 1.0)   # the fit, once
-nothing # hide
+# diffusion, jumps in a year, their mean and deviation
+model = MertonProcess(0.15, 0.5, -0.1, 0.1)
+simulation = MonteCarloConfiguration(100_000, 1)
+
+# the parameters that will change, and the strikes
+box = (σ = (0.1, 0.3), μ_jump = (-0.3, 0.1),
+       logmoneyness = (-0.4, 0.3))
+method = ChebyshevProxyMethod(simulation, box)
+
+# the simulations run here, once
+plan = init(method, model, und, rate; T = 1.0)
+
+# from here on, a price is a polynomial
+strikes = collect(70.0:130.0)
+smile = EuropeanOptionSmile(1.0, strikes, strikes .> 100)
+mean_jumps = (-0.25, -0.1, 0.05)
+prices = map(mean_jumps) do μ
+    jumps = MertonProcess(0.15, 0.5, μ, 0.1)
+    solve(with_model(plan, jumps), smile)
+end
+map(first, prices)   # those of the strike 70
 ```
 
-From here on the pricer is a polynomial. Another volatility of the box, against the Monte Carlo price with the same random numbers:
-
-```@example home
-other = BlackScholesProcess(0.27)
-[solve(with_model(plan, other), smile) pricer(other, und, rate, mc, smile)]
+```@raw html
+</div>
+<figure class="fc-pair-figure">
+<img src="assets/figures/hero-dark.svg" width="960" height="720" alt="Three smiles of implied volatility for three mean jumps: the lines of the proxy pass through the dots of the simulation.">
+<img src="assets/figures/hero-light.svg" width="960" height="720" alt="Three smiles of implied volatility for three mean jumps: the lines of the proxy pass through the dots of the simulation.">
+<figcaption>One fit, three sets of parameters, as implied volatilities. The lines are the proxy. The dots are the simulation, run again for each set of parameters.</figcaption>
+</figure>
+</div>
+</div>
 ```
 
-## The mathematics in short
+The code on this page runs each time the site is built, and the picture shows its result.
 
-A price that is smooth in the parameters ``\theta`` and in the log-moneyness ``k`` is close to a polynomial. For each maturity the proxy is
+## Install
 
-```math
-p(\theta, k) = \sum_{k_1 = 0}^{n_1} \cdots \sum_{k_d = 0}^{n_d} c_{k_1 \dots k_d}\, T_{k_1}(x_1) \cdots T_{k_d}(x_d), \qquad T_j(\cos\varphi) = \cos(j \varphi),
+You need Julia 1.11 or later. The package is in a registry of its own, which you add once. Type `]` in the Julia prompt, then:
+
+```julia-repl
+pkg> registry add https://github.com/rcalxrc08/LocalRegistry.git
+pkg> add FinancialChebyshev FinancialMonteCarlo
 ```
-
-which equals the price at the Chebyshev points of the box, ``x_i`` being the coordinates mapped to ``[-1, 1]``. If the price is analytic in an ellipse of parameter ``\rho > 1`` around the box, the error is ``O(\rho^{-n})``: each unit of
-degree divides it by ``\rho``. For Black and Scholes on ``\sigma \in [a, b]`` the parameter is
-
-```math
-\rho^* = \frac{\sqrt b + \sqrt a}{\sqrt b - \sqrt a},
-```
-
-2.6 on the box above. The derivatives of the polynomial are exact derivatives of the proxy, for the gradients of a calibration. [Chebyshev interpolation of prices](theory.md) has the proofs, what a Monte Carlo pricer changes, and how the
-degrees are chosen.
 
 ## What it does
 
-`ChebyshevProxyMethod` wraps any pricing method of the
-[FinancialMonteCarlo.jl](https://github.com/rcalxrc08/FinancialMonteCarlo.jl) ecosystem: Monte Carlo
-(FinancialMonteCarlo.jl, [VibratoMonteCarlo.jl](https://github.com/rcalxrc08/VibratoMonteCarlo.jl)), Fourier
-([FinancialFFT.jl](https://github.com/rcalxrc08/FinancialFFT.jl)) or closed form
-([FinancialClosedForms.jl](https://github.com/rcalxrc08/FinancialClosedForms.jl)). Inside a box of model parameters and
-log-moneyness ``\log(K/F)`` it replaces the inner pricer with a Chebyshev interpolant, following Gaß, Glau, Mahlstedt
-and Mair (Finance and Stochastics, 2018):
+### It wraps the method that you use
 
-- **Fit once:** one interpolant per maturity, on a tensor grid of Chebyshev points, the degree of each dimension
-  doubled until the trailing coefficients fall below a tolerance or stop decaying (the noise floor of a Monte Carlo
-  pricer).
-- **Price fast:** a smile is one contraction of the parameter dimensions and one Clenshaw recurrence per strike.
-- **Another market, the same fit:** the prices scale with the forward, for every model but Bachelier.
-- **Differentiate:** ForwardDiff, Zygote, Mooncake and Enzyme, for the gradients of a calibration loss.
-- **Know the error:** the fit reports the degrees, why each stopped, and the price and implied volatility errors
-  measured between the nodes.
+Any method of `pricer` can be inside: a simulation of [FinancialMonteCarlo.jl](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/) or [VibratoMonteCarlo.jl](https://rcalxrc08.github.io/VibratoMonteCarlo.jl/), or a Fourier method of [FinancialFFT.jl](https://rcalxrc08.github.io/FinancialFFT.jl/). The model can be any with one asset. Here are the proxy and the simulation for parameters that the fit has not seen:
 
-It pays for slow inner pricers, not for closed forms or short Fourier sums, which are faster than the proxy.
-
-```@raw html
-<div class="fc-next">
-<a href="guide/"><b>Using the proxy</b><span>The box, the fit and its report, another market, calibrating.</span></a>
-<a href="performance/"><b>Accuracy and speed</b><span>When the proxy pays, measured.</span></a>
-<a href="theory/"><b>Chebyshev interpolation of prices</b><span>Convergence, Monte Carlo noise, degrees, derivatives.</span></a>
-<a href="api/"><b>API reference</b><span>The exported names.</span></a>
-</div>
+```@example home
+other = MertonProcess(0.22, 0.5, -0.17, 0.1)
+three = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
+[solve(with_model(plan, other), three) pricer(other, und, rate, simulation, three)]
 ```
+
+### It measures its own error
+
+After the fit, the proxy is compared with your method at random parameters. The largest difference is in the report, as a price and as an implied volatility:
+
+```@example home
+report = plan.structure.reports[1]
+(; report.price_error, report.vol_error)
+```
+
+### The same fit serves another day
+
+Another spot, rate or dividend needs no new fit, in every model but Bachelier:
+
+```@example home
+tomorrow = with_market(plan, Underlying(104.0, 0.01), ZeroRate(0.03))
+solve(with_model(tomorrow, other), three)
+```
+
+### You can differentiate it
+
+The derivative of a polynomial is exact and has no noise. ForwardDiff, Zygote, Mooncake and Enzyme work, and [FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/) takes the proxy as its method. See [Differentiate](guide.md#Differentiate) and [Calibrate](guide.md#Calibrate).
+
+## Is it for you?
+
+It is, if you price European options again and again with one to three parameters that change, and each price takes a millisecond or more.
+
+It is not worth it for:
+
+- **Models with a formula, or a short Fourier sum**: they are as fast as the proxy. See [When a proxy is worth it](performance.md)
+- **A few prices**: the fit alone needs tens of them
+- **Many parameters**: the number of prices for the fit multiplies with each one. Four is the practical limit
+- **Other contracts**: barriers, Asian and American options cannot be used
+- **A GPU**: it runs on the CPU only, but the simulation inside can use one
+
+## Where to go next
+
+- To fit, read the report, differentiate and calibrate: [Fit and use a proxy](guide.md)
+- To know what you gain and how small the error is: [When a proxy is worth it](performance.md)
+- To know why a polynomial is enough: [Chebyshev interpolation of prices](theory.md)
