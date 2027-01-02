@@ -4,6 +4,8 @@ _What is in flight. Layer 4: rewritten freely; GitHub issues are the source of t
 
 ## Current focus
 
+The benchmark suite (2027-01-02, D-015): a proxy is timed by its number of parameters, in `Float32` too; the inner method has a row for the fit only.
+
 Documentation redesigned again (2027-01-01, #27, merged): the home page shows a price and says first when the proxy is worth it; the theory as it was. The choices are in `references/docs_design.md`. To check: a calibration on a small box of parameters may say "not converged" after 0 iterations.
 
 Documentation design (2026-12-28, #26, merged): Guides, Theory, Reference; the theory as theorems with proofs that
