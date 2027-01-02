@@ -11,6 +11,10 @@ permissions:
   actions: write # julia-actions/cache deletes the caches it replaces
   contents: read
   id-token: write # Codecov upload with OIDC: no CODECOV_TOKEN secret
+env:
+  # The runners have different CPUs, and Julia takes a compiled package from the cache only on a CPU like the one it was compiled on: most jobs compiled every
+  # package again. This target is the same for all of them, with AVX2 and FMA.
+  JULIA_CPU_TARGET: x86-64-v3
 jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
