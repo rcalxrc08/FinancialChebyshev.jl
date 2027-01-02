@@ -145,3 +145,9 @@ added after the report, 2026-12-17), #5.
 - **Consequences:** the same derivatives, and the same time: the six validations that had no rule run in `init`, outside of what is differentiated, or
   are resolved by the compiler.
 - **Status:** active
+
+## D-015 (2027-01-02) The benchmark suite times a proxy by its number of parameters, not by its inner method
+
+- **Decision:** the inner method has a row for the fit only. The smiles and the gradients of the proxy are timed with one parameter and with two, and with two in `Float32` too.
+- **Why:** once fitted, a proxy of the same size does the same work whatever it was fitted on: 19 of the 21 rows always moved together on the past pull requests. Nothing measured `Float32`.
+- **Status:** active

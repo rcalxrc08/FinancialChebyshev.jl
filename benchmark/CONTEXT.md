@@ -6,7 +6,7 @@ The suite that AirspeedVelocity.jl compares on every pull request (D-013).
 
 | Load | Why |
 |:--|:--|
-| `benchmarks.jl` | `SUITE[case]`: the fit of a maturity, a smile of 12 strikes by the inner pricer and by the proxy, other parameters under the same smile, and its gradient with ForwardDiff, Zygote and Mooncake; the cases are Black-Scholes on the closed form and on a seeded Monte Carlo, and Merton in two parameters on `CosMethod` |
+| `benchmarks.jl` | `SUITE[case]`: the fit of a maturity on each kind of inner method (closed form, seeded Monte Carlo, `CosMethod`), then the proxy by its number of parameters, one (Black–Scholes) and two (Merton, in `Float32` too): a smile of 12 strikes, other parameters under the same smile, its gradient with ForwardDiff, Zygote and Mooncake |
 | `Project.toml` | its environment |
 
 ## Process
@@ -18,6 +18,8 @@ The suite that AirspeedVelocity.jl compares on every pull request (D-013).
   the same code (rcalxrc08/FinancialFFT.jl#162). A wide ± is noise by itself (2.01 ± 2.7 on the same code, FinancialClosedForms.jl#13). Locally `ab_bench.py` of the kaimon-workflow tools runs the same suite, or a part of it, on
   two versions in alternating fresh processes.
 - On a breaking release keep the previous version in the package's own `[compat]` of `Project.toml` here: AirspeedVelocity installs both versions in it.
+- **A row has a reason** (D-015): it measures a path of the package that no other row measures, or a use in FinancialCalibrator. At least about a microsecond, or the clock decides the time. A new row
+  replaces one that always moved with another: `bench_history.py` of the kaimon-workflow tools reads the comments of the past pull requests.
 - The tables of `docs/src/performance.md` are those of the prototype (2026-12-17, rcalxrc08/FinancialCalibrator.jl#71), not of this suite.
 
 ## Outputs
